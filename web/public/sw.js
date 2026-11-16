@@ -27,7 +27,7 @@
 // and its PDFs and images are stored in DATA, not just the one on screen.
 // Files no kept set needs any more are removed in the same pass.
 //  - everything else        -> cached shell file, else network
-const VERSION = "3158dc8b1f67";
+const VERSION = "e7d24914f244";
 const SHELL = `st-stage-shell-${VERSION}`;
 const DATA = "st-stage-data-v1"; // shared with index.html
 const REQUIRED = ["/","/chordpro-core.js","/markdown.js","/pdf-reader.js","/manifest.webmanifest","/device-test-pages.pdf","/fonts/montserrat-latin.woff2","/fonts/montserrat-italic-latin.woff2","/fonts/cinzel-latin.woff2","/vendor/pdfjs/pdf.min.mjs","/vendor/pdfjs/pdf.worker.min.mjs"];
