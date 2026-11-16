@@ -720,6 +720,10 @@ export class ToolboxView extends ItemView {
 			["file-output", "Export chart", () => this.plugin.runExportChordpro(), ""],
 			["folder-output", "Export set", () => this.plugin.runExportShareFolder(), ""]
 		];
+		// Web-stage action: compiled out of the community build.
+		if (__STAGE_WEB__) {
+			actions.push(["cloud-upload", "Publish to web", () => this.plugin.runPublishSet(), "mod-cta"]);
+		}
 		for (const [icon, label, action, extra] of actions) {
 			const button = this.createActionButton(grid, icon, label);
 			if (extra) button.addClass(extra);

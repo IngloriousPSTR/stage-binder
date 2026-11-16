@@ -532,8 +532,9 @@ test("toolbox uses job-based sections and migrates saved disclosure ids", async 
 	assert.equal(sectionButtons.filter((button) => button.textContent === "Outro").length, 1);
 	assert.match(sections[2].textContent ?? "", /roadmap:[\s\S]*Open a song to build its form/);
 	assert.match(sections[3].textContent ?? "", /Reference audio[\s\S]*Capo table[\s\S]*Transpose map/);
-	assert.match(sections[4].textContent ?? "", /Export chart[\s\S]*Export set/);
-	assert.doesNotMatch(sections[4].textContent ?? "", /Publish/);
+	// The UI tests run as the stage build, so the web action is present here.
+	// test/community-build.test.mjs proves the community build leaves it out.
+	assert.match(sections[4].textContent ?? "", /Export chart[\s\S]*Export set[\s\S]*Publish to web/);
 	sections[3].open = true;
 	await settle();
 	assert.ok(plugin.settings.toolboxOpenSections.includes("reference"));

@@ -40,10 +40,17 @@ export class ItemView extends Component {
 }
 
 export class Notice {
-	constructor(public message: string) {}
+	/** Every notice shown so far, for tests that check what the person was told. */
+	static messages: string[] = [];
+
+	constructor(public message: string) {
+		Notice.messages.push(message);
+	}
 }
 
 export class App {}
+
+export const Platform = { isDesktopApp: true, isMobile: false };
 
 export class Modal {
 	contentEl = document.createElement("div");

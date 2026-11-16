@@ -22,7 +22,9 @@ export default defineConfig(
 	{
 		languageOptions: {
 			globals: {
-				...globals.browser
+				...globals.browser,
+				// Build flag replaced by esbuild (scripts/plugin-build-options.mjs).
+				__STAGE_WEB__: "readonly"
 			},
 			parserOptions: {
 				projectService: {
@@ -40,9 +42,10 @@ export default defineConfig(
 			"obsidianmd/ui/sentence-case": ["warn", {
 				brands: [
 					"AirTurn", "AirTurns", "ChordPro", "Stage Binder", "Markdown", "Nashville",
-					"PraiseCharts", "SongSelect", "Ultimate Guitar", "iA Writer Mono", "Menlo"
+					"PraiseCharts", "SongSelect", "Ultimate Guitar", "iA Writer Mono", "Menlo",
+					"Obsidian", "SecretStorage"
 				],
-				acronyms: ["CC", "CCLI", "MIDI", "PDF", "YAML", "YYYY-MM-DD"],
+				acronyms: ["API", "CC", "CCLI", "HTTPS", "MIDI", "PDF", "YAML", "YYYY-MM-DD"],
 				enforceCamelCaseLower: true
 			}]
 		}

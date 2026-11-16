@@ -5,6 +5,8 @@ import type StageBinderPlugin from "../main";
 import type { DiagramPlacement } from "../main";
 import { renderChart } from "../core/chordpro";
 import { setChartHtml } from "./render-song";
+import { renderStageWebSettings } from "../stage-web/settings";
+import { renderServiceTemplateSettings } from "./new-service";
 
 const PREVIEW_SOURCE = [
 	"{title: Preview}",
@@ -412,6 +414,33 @@ export class StageBinderSettingTab extends PluginSettingTab {
 					});
 			});
 
+		renderServiceTemplateSettings(containerEl, this.plugin);
+
+		// Web-stage settings: compiled out of the community build.
+		if (__STAGE_WEB__) {
+			new Setting(containerEl).setName("Web publishing").setHeading();
+
+			new Setting(containerEl)
+				.setName("Publish host")
+				.setDesc("HTTPS origin for the existing Stage Binder web-stage API.")
+				.addText((text) => {
+					text.setPlaceholder("https://set.example.com")
+						.setValue(this.plugin.settings.publishHost)
+						.onChange(async (value) => {
+							this.plugin.settings.publishHost = value.trim().replace(/\/+$/, "");
+							await this.plugin.saveSettings();
+						});
+				});
+
+			new Setting(containerEl)
+				.setName("Publish token")
+				.setDesc("Stored in Obsidian SecretStorage, never in plugin data.json.")
+				.addButton((button) => {
+					button.setButtonText(this.plugin.hasPublishToken() ? "Replace token" : "Set token");
+					button.onClick(() => this.plugin.openPublishTokenPrompt());
+				});
+			renderStageWebSettings(containerEl, this.plugin);
+		}
 	}
 
 	// --- Editor tab -------------------------------------------------------------

@@ -36,6 +36,15 @@ import { ChordSuggest } from "./ui/suggest";
 import { StageBinderSettingTab } from "./ui/settings";
 import { ImportSongsModal, SmartPasteModal } from "./ui/import-modal";
 import { AudioLinkModal, CcliReportModal, NewSongModal, TransposeKeyModal } from "./ui/modals";
+import { buildPublishBundle, PublishSetModal, PublishTokenModal, sendPublishBundle } from "./ui/publish";
+import { noticeFilingHint, registerStageWeb } from "./stage-web/register";
+import { STAGE_WEB_DEFAULTS, StageWebSettings } from "./stage-web/defaults";
+import { SERVICE_TEMPLATE_DEFAULTS, ServiceTemplateSettings } from "./core/service-template";
+import { registerServiceTemplate } from "./ui/new-service";
+
+const PUBLISH_TOKEN_ID = "stage-binder-publish-token";
+/** Where the token lived when this plugin's id was chordpro-studio. Read once, then copied. */
+const LEGACY_PUBLISH_TOKEN_ID = "chordpro-studio-publish-token";
 
 /** Where the song's chord set renders (v0.5.0; replaces showDiagramStrip). */
 export type DiagramPlacement = "off" | "chart-top" | "inline" | "sidebar";
@@ -50,7 +59,7 @@ function escapeCell(value: string): string {
 	return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
 }
 
-interface StageBinderSettings {
+interface StageBinderSettings extends StageWebSettings, ServiceTemplateSettings {
 	lastKeyId: string;
 	diagramPlacement: DiagramPlacement;
 	/** Tapping a chord in a rendered chart opens the fingering dock. */
@@ -104,6 +113,8 @@ interface StageBinderSettings {
 	perfTheme: PerfTheme;
 	/** v0.7.1: folder the CCLI report scans for service notes; "" = whole vault. */
 	serviceFolder: string;
+	/** Web-stage API origin. The bearer token lives in Obsidian SecretStorage. */
+	publishHost: string;
 	/** Expanded sections in the job-based Toolbox. Legacy song/tools ids migrate in the view. */
 	toolboxOpenSections: string[];
 }
@@ -152,7 +163,10 @@ const DEFAULT_SETTINGS: StageBinderSettings = {
 	perfUpNext: true,
 	perfTheme: "light",
 	serviceFolder: "",
-	toolboxOpenSections: ["chart"]
+	publishHost: __STAGE_WEB__ ? "https://set.example.org" : "",
+	toolboxOpenSections: ["chart"],
+	...STAGE_WEB_DEFAULTS,
+	...SERVICE_TEMPLATE_DEFAULTS
 };
 
 // CSS variables driven by the appearance settings (styles.css consumes them).
@@ -316,6 +330,19 @@ export default class StageBinderPlugin extends Plugin {
 				return ok;
 			}
 		});
+
+		// Weekly template: "New service from template" and the optional upcoming-Sundays check.
+		registerServiceTemplate(this);
+
+		// Web-stage features: compiled out of the community build.
+		if (__STAGE_WEB__) {
+			this.addCommand({
+				id: "publish-set-web",
+				name: "Publish set to web",
+				callback: () => this.runPublishSet()
+			});
+			registerStageWeb(this);
+		}
 
 		this.addCommand({
 			id: "setlist-print-note",
@@ -826,6 +853,112 @@ export default class StageBinderPlugin extends Plugin {
 			if (songs.length > 0) return { source, songs };
 		}
 		return null;
+	}
+
+	private publishSecretStore(): { getSecret(id: string): string | null; setSecret(id: string, value: string): void } | null {
+		if (__STAGE_WEB__) {
+			return (this.app as unknown as { secretStorage?: { getSecret(id: string): string | null; setSecret(id: string, value: string): void } })
+				.secretStorage ?? null;
+		}
+		return null;
+	}
+
+	/**
+	 * Read the token. Obsidian's secret storage is shared by every plugin in
+	 * the vault, so a token saved under the old chordpro-studio id is still
+	 * there after the switch to stage-binder: copy it to the new id the first
+	 * time it is needed, and leave the old entry alone.
+	 */
+	private readPublishToken(): string | null {
+		if (__STAGE_WEB__) {
+			const storage = this.publishSecretStore();
+			if (!storage) return null;
+			const current = storage.getSecret(PUBLISH_TOKEN_ID);
+			if (current) return current;
+			const legacy = storage.getSecret(LEGACY_PUBLISH_TOKEN_ID);
+			if (!legacy) return null;
+			storage.setSecret(PUBLISH_TOKEN_ID, legacy);
+			return legacy;
+		}
+		return null;
+	}
+
+	/** The saved bearer token, or null. Never log or display the value. */
+	getPublishToken(): string | null {
+		return this.readPublishToken();
+	}
+
+	hasPublishToken(): boolean {
+		return !!this.readPublishToken();
+	}
+
+	openPublishTokenPrompt(): void {
+		if (__STAGE_WEB__) {
+			const storage = this.publishSecretStore();
+			if (!storage) {
+				new Notice("Web publishing requires Obsidian 1.11.4 or newer for secure token storage.");
+				return;
+			}
+			new PublishTokenModal(this.app, (token) => {
+				storage.setSecret(PUBLISH_TOKEN_ID, token);
+				new Notice("Web publish token saved securely.");
+				noticeFilingHint(this);
+			}).open();
+		}
+	}
+
+	/** Command and Toolbox entry point. Building and confirmation are read-only. */
+	runPublishSet(): void {
+		if (__STAGE_WEB__) {
+			void this.preparePublishSet();
+		}
+	}
+
+	private async preparePublishSet(): Promise<void> {
+		if (__STAGE_WEB__) {
+			const storage = this.publishSecretStore();
+			if (!storage) {
+				new Notice("Web publishing requires Obsidian 1.11.4 or newer for secure token storage.");
+				return;
+			}
+			const token = this.readPublishToken();
+			if (!token) {
+				new Notice("Set the web publish token first.");
+				this.openPublishTokenPrompt();
+				return;
+			}
+			const source =
+				this.app.workspace.getActiveViewOfType(RunsheetView)?.getFile() ??
+				this.app.workspace.getActiveViewOfType(SetlistView)?.getFile() ??
+				this.app.workspace.getActiveFile();
+			if (!source || source.extension !== "md") {
+				new Notice("Open a service or setlist note first.");
+				return;
+			}
+			try {
+				const bundle = await buildPublishBundle(this.app, source);
+				new PublishSetModal(this.app, bundle, this.settings.publishHost, () => {
+					void this.publishConfirmedSet(bundle, token);
+				}).open();
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				console.error("Stage Binder: publish preflight failed", err);
+				new Notice(`Publish preflight failed: ${message}`);
+			}
+		}
+	}
+
+	private async publishConfirmedSet(bundle: Awaited<ReturnType<typeof buildPublishBundle>>, token: string): Promise<void> {
+		if (__STAGE_WEB__) {
+			try {
+				const result = await sendPublishBundle(this.settings.publishHost, token, bundle);
+				new Notice(`Published ${result.elements} elements and ${result.assets} assets to the web stage.`);
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				console.error("Stage Binder: web publish failed", err);
+				new Notice(`Web publish failed: ${message}`);
+			}
+		}
 	}
 
 	/**
