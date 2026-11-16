@@ -20,6 +20,12 @@ CHORDPRO_VAULT="/absolute/path/to/scratch-vault" npm run install:vault
 
 Then reload Obsidian and enable the plugin.
 
+### Two builds, one codebase
+
+- `npm run build` is the community build. It is the default, and it is what a release ships.
+- `npm run build:stage` (`STAGE_WEB=1`) is the maintainer's build. It adds the web-stage features in `src/stage-web/` (publishing sets to a hosted stage site, staff uploads). Everything web-only sits inside `if (__STAGE_WEB__)`, so the community build drops it. `test/community-build.test.mjs` bundles the plugin both ways and fails if any of it leaks.
+- `web/` is the stage site itself, a Cloudflare Worker with its own `package.json`. Run `npm ci --prefix web` once so `npm test` can run the web tests. It is deployed by hand by the maintainer, never by CI.
+
 ## The one architectural rule
 
 **`src/core/` must never import from `obsidian`.**

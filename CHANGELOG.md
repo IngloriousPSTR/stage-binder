@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- New service from template: create a dated service setlist from a standard order note, with settings for the template note and the service assets folder.
+- A template blank such as `@Preacher Name` in a run sheet reads as one person.
+
+### Repository
+
+- This repository is now the single source for the plugin. `npm run build` makes the community plugin, exactly as before. `npm run build:stage` (`STAGE_WEB=1`) makes the maintainer's stage build, which adds publishing sets to a hosted stage site. That code is compiled out of the community plugin, and a test proves it.
+- The stage site's Cloudflare Worker and its tests live in `web/`.
+- `scripts/migrate-plugin-id.mjs` moves a vault from the old `chordpro-studio` plugin id to `stage-binder`. See `docs/UNIFY-REPORT.md`.
+
 ## 1.0.2 - 2026-08-03
 
 ### Changed
