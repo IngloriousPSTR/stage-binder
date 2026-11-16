@@ -13,7 +13,11 @@ export default defineConfig(
 		"package-lock.json",
 		"tsconfig.json",
 		"versions.json",
-		"examples"
+		"examples",
+		"web",
+		// Private, untracked files that may exist on the maintainer's machine.
+		"src/core/ug2chordpro.ts",
+		"src/ui/ug-convert-modal.ts"
 	]),
 	{
 		languageOptions: {

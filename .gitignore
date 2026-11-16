@@ -20,3 +20,23 @@ data.json
 
 # Published artifacts pulled down by scripts/fetch-release.mjs.
 .release-artifacts/
+
+# The private converter. These two files exist only on the maintainer's
+# machine and must never enter git history, here or anywhere. The stage build
+# picks them up when they are present (scripts/plugin-build-options.mjs).
+src/core/ug2chordpro.ts
+src/ui/ug-convert-modal.ts
+
+# Local config for the service builder (vault paths).
+.stage-binder-service.local.json
+
+# Church/licensed content must never enter git history: generated sets carry
+# licensed lyrics; assets are brand art and service PDFs. They live in the
+# vault or locally.
+design/set.json
+design/assets/
+web/public/assets/
+web/node_modules/
+web/.wrangler/
+web/.dev.vars
+web/.publish-token
