@@ -28,6 +28,10 @@ jobs:
 
       - run: npm ci
 
+      # The web tests import the stage site's own packages (web/package.json).
+      - name: Install web test dependencies
+        run: npm ci --prefix web
+
       - name: Check version matches tag
         run: node scripts/check-version.mjs "${{ github.ref_name }}"
 
