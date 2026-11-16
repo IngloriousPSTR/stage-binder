@@ -11,13 +11,16 @@
 		"build:stage": "tsc -noEmit -skipLibCheck && STAGE_WEB=1 node esbuild.config.mjs production",
 		"lint": "eslint src",
 		"version:check": "node scripts/check-version.mjs",
-		"test": "npm run test:core && npm run test:ui",
+		"test": "npm run test:core && npm run test:ui && npm run test:service",
 		"test:core": "node scripts/run-tests.mjs",
 		"test:ui": "node scripts/run-ui-tests.mjs",
+		"test:service": "node --test test/service-builder.test.mjs",
 		"install:dev": "npm run build && node scripts/install-vault.mjs dev",
 		"install:release": "node scripts/fetch-release.mjs && node scripts/install-vault.mjs release",
 		"seed:release": "node scripts/seed-release-vault.mjs",
-		"install:vault": "npm run install:dev"
+		"install:vault": "npm run install:dev",
+		"service:build": "node scripts/service-build.mjs",
+		"service:new": "node scripts/service-build.mjs --new"
 	},
 	"keywords": [
 		"obsidian",

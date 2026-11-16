@@ -1,0 +1,9 @@
+{
+  "sourceVault": "/absolute/path/to/PlanningVault",
+  "targetVault": "/absolute/path/to/StageBinderVault",
+  "sourceFolder": "Services",
+  "targetFolder": "Setlists",
+  "assetFolder": "Service Assets",
+  "archiveFolder": "Archive/Service Builds",
+  "songFolder": "Songs"
+}

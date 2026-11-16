@@ -39,7 +39,17 @@ export interface Runsheet {
 }
 
 const DURATION_RE = /\(\s*(?:(\d{1,2}):([0-5]\d)|(\d+(?:\.\d+)?)\s*(min|m|sec|s)?)\s*\)/i;
-const PERSON_RE = /@([A-Za-z][\w'-]*(?:\s[A-Z][\w'-]*)?)/g;
+// A person is "@Name" or "@First Last". A template blank is any run of
+// capitalized words ending in "Name" ("@Song Leader Name", or a bare "@Name"):
+// it reads as one person so nothing of it leaks into the row's title.
+const PERSON_RE = /@((?:[A-Z][\w'-]*\s+){0,4}Name\b|[A-Za-z][\w'-]*(?:\s[A-Z][\w'-]*)?)/g;
+/** One template blank, with its "@". Not global: use it to test or replace the first one. */
+export const PLACEHOLDER_PERSON_RE = /@(?:[A-Z][\w'-]*\s+){0,4}Name\b/;
+
+/** True for a template blank such as "Preacher Name" or "Name" (the "@" already removed). */
+export function isPlaceholderPerson(person: string): boolean {
+	return /^(?:[A-Z][\w'-]*\s+){0,4}Name$/.test(person.trim());
+}
 const HEADING_RE = /^#{1,6}\s+(.*)$/;
 const LIST_RE = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/;
 const START_RE = /^start\s*:\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$/i;
@@ -61,7 +71,7 @@ function parseDuration(text: string): { seconds: number | null; rest: string } {
 function parsePeople(text: string): { people: string[]; rest: string } {
 	const people: string[] = [];
 	const rest = text.replace(PERSON_RE, (_, name: string) => {
-		people.push(name.trim());
+		people.push(name.replace(/\s+/g, " ").trim());
 		return "";
 	});
 	return { people, rest: rest.replace(/\s{2,}/g, " ").trim() };

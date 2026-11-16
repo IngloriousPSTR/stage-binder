@@ -772,6 +772,7 @@ test("yamlValue leaves plain titles bare", () => {
 // --- CCLI usage report (v0.7.1) ----------------------------------------------
 
 import { buildCcliReport, isLikelySong, parseServiceDate, songMetaFromText } from "../src/core/ccli";
+import { buildWebStageSet } from "../src/core/web-set";
 
 test("parseServiceDate reads frontmatter dates and filename dates", () => {
 	assert.equal(parseServiceDate("2026-07-13", "Sunday Set"), "2026-07-13");
@@ -848,4 +849,108 @@ test("isLikelySong distinguishes songs from linked setlists and notes", () => {
 	assert.equal(isLikelySong("{ccli: 22025}\nno chords", "md"), true);
 	assert.equal(isLikelySong("# Setlist\n\n- [[Song A]]\n- [[Song B]]", "md"), false);
 	assert.equal(isLikelySong("Contact: the drummer, 555-1234", "md"), false);
+});
+
+// --- Web-stage publishing payload (v0.8.0) ----------------------------------
+
+test("buildWebStageSet resolves cards, transposed songs, prose, and assets", () => {
+	const source = [
+		"---",
+		"date: 2026-07-19",
+		"title: Sunday Worship",
+		"series: The Lectionary",
+		"start: 10:00 AM",
+		"footer: First Church",
+		"---",
+		"- Welcome (2 min) @Chris",
+		"- [[Hope.chordpro|Song of Hope]] in D (3 min) @Band",
+		"- [[Reading.md|The Reading]] (1:30) @Alex",
+		"- [[Slides.pdf|Prayers]] (2 min)",
+		"- [[Art.png|Closing image]] (1 min)"
+	].join("\n");
+	const set = buildWebStageSet({
+		source,
+		basename: "2026-07-19 Order of Service",
+		generatedAt: "2026-07-17T00:00:00.000Z",
+		linked: [
+			{
+				line: 8,
+				kind: "song",
+				basename: "Hope",
+				alias: "Song of Hope",
+				targetKey: "D",
+				raw: "{title: Hope}\n{artist: A Writer}\n{key: C}\n{columns: 3}\n{form: V1 C C}\n\n{verse 1}\n[C]Hope is here\n\n{chorus}\n[F]Sing [G]out\n"
+			},
+			{ line: 9, kind: "prose", basename: "Reading", alias: "The Reading", raw: "---\ncolumns: 2\n---\n# Reading\n\n## All\n**Thanks be to God.**\n" },
+			{ line: 10, kind: "pdf", basename: "Slides.pdf", alias: "Prayers", assetName: "Slides.pdf" },
+			{ line: 11, kind: "image", basename: "Art.png", alias: "Closing image", assetName: "Art.png" }
+		]
+	});
+	assert.equal(set.schemaVersion, 2);
+	assert.deepEqual(set.service, {
+		title: "Sunday Worship", series: "The Lectionary", date: "2026-07-19", startLabel: "10:00 AM", footer: "First Church"
+	});
+	assert.equal(set.elements.length, 5);
+	assert.deepEqual(set.elements[0], { type: "card", kind: "Welcome", title: "Welcome", note: "", time: "10:00 AM", mins: "2m", host: "Chris" });
+	const song = set.elements[1] as any;
+	assert.equal(song.key, "D");
+	assert.equal(song.columns, 3);
+	assert.equal(song.host, "Worship Team");
+	assert.deepEqual(song.sections.map((section: any) => section.label), ["Verse 1", "Chorus", "Chorus"]);
+	assert.equal(song.sections[0].lines[0][0][0], "D");
+	assert.equal((set.elements[2] as any).markdown, "# Reading\n\n## All\n**Thanks be to God.**");
+	assert.equal((set.elements[2] as any).columns, 2);
+	assert.equal(set.elements[3].type, "pdf");
+	assert.equal(set.elements[4].type, "image");
+});
+
+test("buildWebStageSet expands a Markdown frontmatter form before publishing", () => {
+	const set = buildWebStageSet({
+		source: "---\ndate: 2026-07-19\n---\n- [[Form Song.md]] (3 min)",
+		basename: "Service",
+		linked: [{
+			line: 3,
+			kind: "song",
+			basename: "Form Song",
+			raw: [
+				"---",
+				"title: Form Song",
+				"key: C",
+				"form: V1 C C",
+				"---",
+				"{col: 2}",
+				"{comment: Verse 1}",
+				"[C]Verse",
+				"{comment: Chorus}",
+				"[F]Chorus"
+			].join("\n")
+		}]
+	});
+	const song = set.elements[0] as any;
+	assert.equal(song.columns, 2);
+	assert.deepEqual(song.sections.map((section: any) => section.label), ["Verse 1", "Chorus", "Chorus"]);
+	assert.equal(song.sections.filter((section: any) => section.label === "Chorus").length, 2);
+});
+
+test("buildWebStageSet preserves prose Markdown for the sanitized browser renderer", () => {
+	const set = buildWebStageSet({
+		source: "---\ndate: 2026-07-19\n---\n- [[Reading.md]]",
+		basename: "Service",
+		linked: [{
+			line: 3,
+			kind: "prose",
+			basename: "Reading",
+			raw: "---\ncolumns: 4\n---\n[Website](https://example.com)\n[Bad](javascript:alert)"
+		}]
+	});
+	assert.equal((set.elements[0] as any).markdown, "[Website](https://example.com)\n[Bad](javascript:alert)");
+	assert.equal((set.elements[0] as any).columns, undefined);
+	assert.equal((set.elements[0] as any).body, undefined);
+});
+
+test("buildWebStageSet requires a publish date", () => {
+	assert.throws(
+		() => buildWebStageSet({ source: "- Welcome (2 min)", basename: "Sunday Service", linked: [] }),
+		/date property/
+	);
 });

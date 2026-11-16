@@ -8,17 +8,19 @@ import { mkdirSync } from "node:fs";
 mkdirSync(".test-build", { recursive: true });
 
 await build({
-	entryPoints: ["test/core.test.ts"],
+	entryPoints: ["test/core.test.ts", "test/stage-core.test.ts"],
 	bundle: true,
 	platform: "node",
 	format: "cjs",
 	target: "es2020",
-	outfile: ".test-build/core.test.cjs",
+	outdir: ".test-build",
+	outExtension: { ".js": ".cjs" },
 	external: ["node:*"],
+	define: { __STAGE_WEB__: "true" },
 	logLevel: "warning"
 });
 
-const result = spawnSync(process.execPath, ["--test", ".test-build/core.test.cjs"], {
+const result = spawnSync(process.execPath, ["--test", ".test-build/core.test.cjs", ".test-build/stage-core.test.cjs"], {
 	stdio: "inherit"
 });
 process.exit(result.status ?? 1);

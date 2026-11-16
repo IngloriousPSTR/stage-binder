@@ -1,5 +1,6 @@
-// Dependency-free pitch and chord math. Keep ChordPro parsing and
-// chord-database lookups out of this module so it remains easy to test.
+// Dependency-free pitch and chord math shared by the Obsidian plugin and the
+// browser stage app. Keep ChordPro parsing and chord-database lookups out of
+// this module so the web bundle stays small.
 
 const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
