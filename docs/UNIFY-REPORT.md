@@ -1,6 +1,6 @@
 # One plugin repo: unify report
 
-Date: 2026-11-16. Branch: `agent/unify-chordpro-studio` (9 commits on top of release 1.0.2). Nothing is pushed, released, or deployed.
+Date: 2026-11-16. Branch: `agent/unify-chordpro-studio` (10 commits on top of release 1.0.2, plus this correction). Nothing is pushed, released, or deployed.
 
 This repository (`stage-binder`) is now the single source for the plugin, the stage build, and the stage website. The old `chordpro-studio` repository was only read, never changed.
 
