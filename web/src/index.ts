@@ -1,4 +1,4 @@
-// stage-sets: the St. Thomas stage app + set publishing API.
+// The St. Thomas stage app + set publishing API.
 //
 //   GET  /                   -> app shell (static asset)
 //   GET  /YYYY-MM-DD         -> shell; the page fetches that date's set

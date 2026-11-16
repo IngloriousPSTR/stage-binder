@@ -52,7 +52,7 @@ Changed to Stage Binder names: the plugin id, class names (`sb-`), view names, t
 
 Kept on purpose, because the live site depends on them:
 
-1. The Worker name `stage-sets`, its storage binding, and the address `set.example.org` in `web/wrangler.jsonc`. Renaming the Worker would create a second Worker instead of updating the live one.
+1. The live Worker's name, storage binding and address. They live only in the maintainer's local `web/wrangler.jsonc`, which is not in git (copy `web/wrangler.example.jsonc` to start one). Renaming the Worker would create a second Worker instead of updating the live one.
 2. All API paths and stored data names. A set published by the old plugin and one published by the new plugin are the same.
 3. Inside the website only: the file `chordpro-core.js` and three internal event names that start with `cps-`. They never leave the page. Keeping them means `web/` matches what is tested today.
 4. The plugin still reads the old token name `chordpro-studio-publish-token` once, to copy the token across.
@@ -144,7 +144,7 @@ Do this only after the migration has run for a week or two without trouble.
 
 ## Questions for Chris
 
-1. `web/` makes the church's site setup public: the address `set.example.org`, the Worker name, and the storage id in `web/wrangler.jsonc`. None of these is a password. But the chordpro-studio GitHub repo is private and stage-binder is public, so pushing this branch would publish them for the first time. OK to publish, or should `web/` live in a private repo instead? Answer this before approving the push.
+1. Answered 2026-11-16: push, but keep the site details out. The Worker name, address and storage id now live only in the local `web/wrangler.jsonc` (gitignored). The stage build reads its default publish address from that file.
 2. The public repo names the converter command ("Convert Ultimate Guitar text to ChordPro") and has its small preview style, though never the converter itself. OK, or should the name and style move into the private files?
 3. What version should the next community release be? It adds New service from template, so 1.1.0 seems right.
 4. Should the "File staff uploads on this device" switch stay manual after the move (the safe choice made here), or carry over automatically?

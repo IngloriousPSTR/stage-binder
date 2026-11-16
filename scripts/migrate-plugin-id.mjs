@@ -22,6 +22,7 @@
 // switched off. Two things are stored per device by Obsidian, outside the
 // vault, and cannot be moved by a script: the publish token and the "File
 // staff uploads on this device" switch. The script prints what to do for both.
+import { stageHostFromLocalConfig } from "./plugin-build-options.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -49,7 +50,7 @@ export const KEY_MAP = {};
  */
 export const OLD_DEFAULTS = {
 	serviceTemplateNote: "ST Thomas Standard Sunday Order of Service Without Links",
-	publishHost: "https://set.example.org"
+	publishHost: stageHostFromLocalConfig()
 };
 
 /** Obsidian config files that can hold "<plugin id>:<command id>" references. */

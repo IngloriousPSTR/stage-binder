@@ -1,7 +1,7 @@
 {
 	"name": "stage-binder-web",
 	"private": true,
-	"description": "St. Thomas stage app + set publishing Worker (set.example.org)",
+	"description": "St. Thomas stage app + set publishing Worker",
 	"type": "module",
 	"scripts": {
 		"build": "npm run check:tokens && npm run build:core && npm run build:markdown && npm run build:pdf && npm run build:brand && npm run build:sw",

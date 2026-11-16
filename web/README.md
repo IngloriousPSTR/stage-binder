@@ -1,7 +1,6 @@
 # St. Thomas Stage (web)
 
-The Sunday stage app at `set.example.org`: a Cloudflare Worker
-(`stage-sets`) with one KV namespace. Stage Binder's **Publish set to web**
+The Sunday stage app: a Cloudflare Worker with one KV namespace. Stage Binder's **Publish set to web**
 command writes to it; the worship team reads it on phones and iPads.
 
 **This folder is the source of truth.** Deploy only from here. A deploy from
@@ -95,6 +94,9 @@ From the repo root: `npm test`. The Worker has its own suite
 the real markup and script.
 
 ## Deploy
+
+The site setup (Worker name, address, KV id) is not in git. Once per machine:
+`cp wrangler.example.jsonc wrangler.jsonc` and fill in your values.
 
 ```bash
 npm run deploy     # build, then wrangler deploy

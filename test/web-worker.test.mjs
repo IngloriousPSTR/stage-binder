@@ -1,4 +1,4 @@
-// Tests for the stage-sets Cloudflare Worker (web/src/index.ts): the
+// Tests for the stage Cloudflare Worker (web/src/index.ts): the
 // publishing API Stage Binder writes to and the read routes the stage app uses.
 // The Worker is bundled with esbuild and run against in-memory KV and assets,
 // so no Cloudflare account or network is involved.

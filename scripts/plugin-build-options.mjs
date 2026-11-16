@@ -17,7 +17,7 @@
 // The community build is the default on purpose: a release can only carry the
 // web-stage code if someone asks for it by name. test/community-build.test.mjs
 // proves nothing is left behind.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
 
@@ -87,8 +87,27 @@ export function optionalConverterPlugin({
 	};
 }
 
+/**
+ * The stage site address for the stage build's default "Publish host". It is
+ * read from the maintainer's own web/wrangler.jsonc (not in git; see
+ * web/wrangler.example.jsonc), so no site address lives in this repository.
+ * STAGE_HOST overrides it. Missing or unreadable means "" (set it in settings).
+ */
+export function stageHostFromLocalConfig(env = process.env, file = resolve("web/wrangler.jsonc")) {
+	if (env.STAGE_HOST) return String(env.STAGE_HOST).trim();
+	if (!existsSync(file)) return "";
+	try {
+		const text = readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1");
+		const pattern = JSON.parse(text).routes?.[0]?.pattern;
+		return typeof pattern === "string" && pattern ? `https://${pattern.replace(/\/\*$/, "")}` : "";
+	} catch {
+		return "";
+	}
+}
+
 /** `converter` ({ file, modalFile }) is only passed by the test, to stand in for the private files. */
-export function pluginBuildOptions({ stageWeb = false, prod = false, outfile = "main.js", converter = {} } = {}) {
+export function pluginBuildOptions({ stageWeb = false, prod = false, outfile = "main.js", converter = {}, stageHost } = {}) {
+	const host = stageWeb ? (stageHost ?? stageHostFromLocalConfig()) : "";
 	return {
 		banner: { js: banner },
 		entryPoints: ["src/main.ts"],
@@ -115,7 +134,9 @@ export function pluginBuildOptions({ stageWeb = false, prod = false, outfile = "
 			// mobile (WKWebView, no `process`) works. This bundle only ever runs in a
 			// webview, so pin the check to false and keep the browser renderer.
 			"process.versions.node": "undefined",
-			__STAGE_WEB__: stageWeb ? "true" : "false"
+			__STAGE_WEB__: stageWeb ? "true" : "false",
+			// The community build never carries a site address.
+			__STAGE_HOST__: JSON.stringify(host)
 		},
 		outfile,
 		minify: prod

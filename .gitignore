@@ -40,3 +40,5 @@ web/node_modules/
 web/.wrangler/
 web/.dev.vars
 web/.publish-token
+# The live site setup (Worker name, address, KV id) stays local. Start from web/wrangler.example.jsonc.
+web/wrangler.jsonc

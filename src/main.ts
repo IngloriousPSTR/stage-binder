@@ -164,7 +164,7 @@ const DEFAULT_SETTINGS: StageBinderSettings = {
 	perfUpNext: true,
 	perfTheme: "light",
 	serviceFolder: "",
-	publishHost: __STAGE_WEB__ ? "https://set.example.org" : "",
+	publishHost: __STAGE_WEB__ ? __STAGE_HOST__ : "",
 	toolboxOpenSections: ["chart"],
 	...STAGE_WEB_DEFAULTS,
 	...SERVICE_TEMPLATE_DEFAULTS

@@ -9,7 +9,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
-import { optionalConverterPlugin, pluginBuildOptions, PRIVATE_FILES, stageWebFromEnv } from "../scripts/plugin-build-options.mjs";
+import { optionalConverterPlugin, pluginBuildOptions, PRIVATE_FILES, stageHostFromLocalConfig, stageWebFromEnv } from "../scripts/plugin-build-options.mjs";
+
+// The maintainer's own site address, if a local web/wrangler.jsonc exists (it is not in git).
+const LOCAL_HOST = stageHostFromLocalConfig({});
 
 mkdirSync(".test-build", { recursive: true });
 
@@ -39,7 +42,7 @@ const WEB_ONLY = [
 	"secretStorage",
 	"Bearer ",
 	"requestUrl",
-	"example-church",
+	...(LOCAL_HOST ? [new URL(LOCAL_HOST).hostname] : []),
 	// Staff uploads: the inbox, the filing pass, its log, and its settings.
 	"/api/inbox",
 	"file-staff-uploads",
@@ -75,6 +78,8 @@ test("the community build is the default; only STAGE_WEB=1 asks for the stage bu
 	for (const off of [undefined, "", "0", "false", "off", "no", " 0 ", "maybe"]) assert.equal(stageWebFromEnv({ STAGE_WEB: off }), false, String(off));
 	for (const on of ["1", "true", "on", "yes", " 1 ", "TRUE"]) assert.equal(stageWebFromEnv({ STAGE_WEB: on }), true, on);
 	assert.equal(pluginBuildOptions().define.__STAGE_WEB__, "false", "no options means the community build");
+	assert.equal(pluginBuildOptions().define.__STAGE_HOST__, '""', "the community build never carries a site address");
+	assert.equal(pluginBuildOptions({ stageWeb: true, stageHost: "https://set.example.org" }).define.__STAGE_HOST__, '"https://set.example.org"');
 });
 
 test("the release and CI workflows build the community plugin", () => {

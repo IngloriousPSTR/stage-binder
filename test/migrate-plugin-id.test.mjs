@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { migrate, migrateSettings, renameCommandRefs, NEW_ID, OLD_ID } from "../scripts/migrate-plugin-id.mjs";
+import { migrate, migrateSettings, renameCommandRefs, NEW_ID, OLD_ID, OLD_DEFAULTS } from "../scripts/migrate-plugin-id.mjs";
 
 const OLD_SETTINGS = { songsFolder: "Music/Songs", performanceZoom: 150, publishDaysAhead: 42, someFutureKey: [1, 2] };
 
@@ -55,7 +55,7 @@ test("settings carry over unchanged, and old defaults that differ are written ou
 	const { data, notes } = migrateSettings(OLD_SETTINGS);
 	for (const [key, value] of Object.entries(OLD_SETTINGS)) assert.deepEqual(data[key], value, key);
 	assert.equal(data.serviceTemplateNote, "ST Thomas Standard Sunday Order of Service Without Links");
-	assert.equal(data.publishHost, "https://set.example.org");
+	assert.equal(data.publishHost, OLD_DEFAULTS.publishHost);
 	assert.equal(notes.length, 2);
 
 	// A value the user chose is never replaced by a default.
