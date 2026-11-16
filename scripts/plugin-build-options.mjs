@@ -87,12 +87,13 @@ export function optionalConverterPlugin({
 	};
 }
 
-export function pluginBuildOptions({ stageWeb = false, prod = false, outfile = "main.js" } = {}) {
+/** `converter` ({ file, modalFile }) is only passed by the test, to stand in for the private files. */
+export function pluginBuildOptions({ stageWeb = false, prod = false, outfile = "main.js", converter = {} } = {}) {
 	return {
 		banner: { js: banner },
 		entryPoints: ["src/main.ts"],
 		bundle: true,
-		plugins: [optionalConverterPlugin({ enabled: stageWeb })],
+		plugins: [optionalConverterPlugin({ ...converter, enabled: stageWeb })],
 		external: [
 			"obsidian",
 			"electron",

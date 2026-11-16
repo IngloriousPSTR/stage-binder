@@ -125,10 +125,22 @@ test("the community build never carries the converter, even when the private fil
 	writeFileSync(modalFile, 'export class UgConvertModal { static label = "real modal"; }\n');
 	assert.deepEqual(await optionalResult("converter-community", { enabled: false, file, modalFile }), ["no converter", "no modal"]);
 
-	const community = await bundle(false);
-	for (const marker of ["ug-paste-convert", "Ultimate Guitar text", "convertUgToChordPro", "UgConvertModal"]) {
+	// The whole plugin, with stand-ins for the private files on disk.
+	const converter = { file, modalFile };
+	const pluginWith = async (stageWeb, name) => {
+		const outfile = `.test-build/plugin-${name}.js`;
+		await build({ ...pluginBuildOptions({ stageWeb, prod: true, outfile, converter }), logLevel: "warning" });
+		return readFileSync(outfile, "utf8");
+	};
+	const stage = await pluginWith(true, "stage-with-converter");
+	for (const marker of ["ug-paste-convert", "Convert Ultimate Guitar text to ChordPro", "real modal", "{converted "]) {
+		assert.ok(stage.includes(marker), `stage build with the private files should contain ${JSON.stringify(marker)}`);
+	}
+	const community = await pluginWith(false, "community-with-converter");
+	for (const marker of ["ug-paste-convert", "Ultimate Guitar text", "real modal", "{converted ", "convertUgToChordPro", "UgConvertModal"]) {
 		assert.ok(!community.includes(marker), `community build must not contain ${JSON.stringify(marker)}`);
 	}
+	assert.equal(community, await bundle(false), "private files on disk change nothing in the community build");
 });
 
 test("the private converter files are ignored by git and not tracked", () => {

@@ -38,6 +38,7 @@ import { ImportSongsModal, SmartPasteModal } from "./ui/import-modal";
 import { AudioLinkModal, CcliReportModal, NewSongModal, TransposeKeyModal } from "./ui/modals";
 import { buildPublishBundle, PublishSetModal, PublishTokenModal, sendPublishBundle } from "./ui/publish";
 import { noticeFilingHint, registerStageWeb } from "./stage-web/register";
+import { registerOptionalConverter } from "./stage-web/converter";
 import { STAGE_WEB_DEFAULTS, StageWebSettings } from "./stage-web/defaults";
 import { SERVICE_TEMPLATE_DEFAULTS, ServiceTemplateSettings } from "./core/service-template";
 import { registerServiceTemplate } from "./ui/new-service";
@@ -342,6 +343,8 @@ export default class StageBinderPlugin extends Plugin {
 				callback: () => this.runPublishSet()
 			});
 			registerStageWeb(this);
+			// Adds a command only when the private converter files are in this build.
+			registerOptionalConverter(this);
 		}
 
 		this.addCommand({
@@ -1373,6 +1376,36 @@ export default class StageBinderPlugin extends Plugin {
 
 		const created = await this.app.vault.create(path, content);
 		await this.app.workspace.getLeaf(false).openFile(created);
+	}
+
+	/**
+	 * Write an already-converted ChordPro chart into the library. Same folder
+	 * routing and collision handling as createSong, but for a finished chart
+	 * instead of the empty scaffold. Used by the optional converter dialog,
+	 * which only exists in the stage build.
+	 */
+	async createSongFromChordPro(title: string, chordpro: string): Promise<void> {
+		if (__STAGE_WEB__) {
+			const folder = songLibraryFolderForExtension(this.settings.songsFolder, "chordpro");
+			let currentFolder = "";
+			for (const segment of folder.split("/")) {
+				currentFolder = currentFolder ? `${currentFolder}/${segment}` : segment;
+				const existingFolder = this.app.vault.getAbstractFileByPath(currentFolder);
+				if (existingFolder instanceof TFile) throw new Error(`Song folder path is a file: ${currentFolder}`);
+				if (!(existingFolder instanceof TFolder)) await this.app.vault.createFolder(currentFolder);
+			}
+
+			const safeTitle = title.replace(/[\\/:#^[\]|?*]/g, "").trim() || "Untitled song";
+			let path = `${folder}/${safeTitle}.chordpro`;
+			let n = 1;
+			while (this.app.vault.getAbstractFileByPath(path)) {
+				n++;
+				path = `${folder}/${safeTitle} ${n}.chordpro`;
+			}
+
+			const created = await this.app.vault.create(path, chordpro);
+			await this.app.workspace.getLeaf(false).openFile(created);
+		}
 	}
 
 	async loadSettings(): Promise<void> {

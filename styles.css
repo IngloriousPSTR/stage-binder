@@ -1594,6 +1594,21 @@ button.sb-stage-drawer-row:disabled {
 	margin-bottom: 8px;
 }
 
+/* --- Converter preview (stage build only; unused in the community plugin) --- */
+
+.sb-ug-preview {
+	width: 100%;
+	max-height: 220px;
+	overflow-y: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 8px 12px;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	white-space: pre-wrap;
+	margin-bottom: 8px;
+}
+
 /* --- v0.3.0: form (roadmap) --- */
 
 .sb-form-strip {
