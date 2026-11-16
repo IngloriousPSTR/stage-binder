@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "service": {
+    "title": "Device Rehearsal — Not Live",
+    "series": "Physical iPad QA",
+    "date": "Synthetic fixture",
+    "startLabel": "Rehearsal only",
+    "footer": "DEVICE REHEARSAL · SYNTHETIC CONTENT · NOT A LIVE SERVICE"
+  },
+  "elements": [
+    {
+      "type": "card",
+      "kind": "Instructions",
+      "title": "Start Here: Physical Device Rehearsal",
+      "note": "This permanent, unlisted fixture is safe to use before a service. Rotate the iPad, open Tools, try Scroll and Page reading, change text size and columns, enter Focus, use a pedal or keyboard, then switch elements. Numbered markers should remain continuous with no skipped, duplicated, or clipped text.",
+      "time": "00:00",
+      "mins": "2m",
+      "host": "Device QA"
+    },
+    {
+      "type": "song",
+      "kind": "Long song",
+      "title": "Continuous Marker Song",
+      "artist": "Synthetic test content",
+      "key": "A",
+      "tempo": "4/4 · 72",
+      "mins": "6m",
+      "time": "00:02",
+      "host": "Worship Team",
+      "rights": "Synthetic QA fixture",
+      "sections": [
+        {"label":"Verse 1 · markers 01–04","lines":[[["A","01 First marker begins the chart"]],[["F#m7","02 Second marker checks wrapping"]],[["Dmaj9(add13)/A","03 Long chord symbol must remain visible"]],[["E/G#","04 Fourth marker ends this section"]]]},
+        {"label":"Chorus 1 · markers 05–08","lines":[[["A","05 Continue without a gap"]],[["E/G#","06 One action advances only once"]],[["F#m7","07 Chords stay above their lyric"]],[["D","08 Columns read down, then across"]]]},
+        {"label":"Verse 2 · markers 09–12","lines":[[["A/C#","09 Rotation preserves this place"]],[["Dmaj7","10 Text scaling preserves this place"]],[["Bm7(add11)","11 A deliberately extended lyric line wraps naturally without clipping or disappearing at the edge of the paper-like reading surface"]],[["Esus4","12 Section boundary remains intact"]]]},
+        {"label":"Chorus 2 · markers 13–16","lines":[[["A","13 Page turns settle exactly"]],[["E/G#","14 Pedal equals arrow behavior"]],[["F#m7","15 Swipe does not double advance"]],[["D","16 Focus does not lose location"]]]},
+        {"label":"Bridge 1 · markers 17–20","lines":[[["Bm7","17 Dark mode remains readable"]],[["A/C#","18 Light mode remains readable"]],[["Dmaj7","19 Nashville mode remains aligned"]],[["E7sus4(b9)","20 Transpose remains available"]]]},
+        {"label":"Bridge 2 · markers 21–24","lines":[[["F#m7","21 Lyrics-only hides chords"]],[["E/G#","22 Restore chords without a jump"]],[["A(add9)","23 Two columns retain order"]],[["D/F#","24 One column retains order"]]]},
+        {"label":"Verse 3 · markers 25–28","lines":[[["A","25 Page status reports settled page"]],[["C#m7","26 Hidden controls remain inert"]],[["D","27 Chart tap reveals Focus controls"]],[["E","28 Tools stay inside the viewport"]]]},
+        {"label":"Chorus 3 · markers 29–32","lines":[[["A","29 Outside tap closes Tools"]],[["E/G#","30 Escape closes Tools first"]],[["F#m7","31 Drawer selection starts at top"]],[["D","32 Manual movement stops autoscroll"]]]},
+        {"label":"Tag · markers 33–36","lines":[[["Bm7","33 Offline reload keeps fixture"]],[["A/C#","34 Safe areas remain clear"]],[["Dmaj7","35 Touch targets remain usable"]],[["Esus4","36 No horizontal panel overflow"]]]},
+        {"label":"Outro · markers 37–40","lines":[[["A","37 Final sequence begins"]],[["F#m7","38 No marker is duplicated"]],[["D","39 No marker is skipped"]],[["A","40 Final marker ends the chart"]]]}
+      ]
+    },
+    {
+      "type": "prose",
+      "kind": "Markdown reading",
+      "title": "Markdown Structure Rehearsal",
+      "markdown": "## Reading marker M01\n\nThis paragraph includes **strong text**, *emphasis*, and a [safe example link](https://example.com).\n\n> M02 Blockquote: the reader should preserve this entire quoted thought across a page boundary without clipping it.\n\n### M03 Ordered movement\n\n1. First numbered item\n2. Second numbered item\n   - Nested bullet A\n   - Nested bullet B\n3. Third numbered item\n\n### M04 Unordered movement\n\n- Alpha item with enough words to wrap at larger text sizes\n- Bravo item\n- Charlie item\n\n## M05 Final heading\n\nM06 Final paragraph. Rotate here, change columns, and confirm the nearest heading remains visible.",
+      "note": "STAGE NOTE M07 — visible in the chart, separate from the Markdown body.",
+      "time": "00:08",
+      "mins": "4m",
+      "host": "Reader"
+    },
+    {
+      "type": "prose",
+      "kind": "Legacy prose",
+      "title": "Legacy Prose Compatibility",
+      "body": [
+        ["LEADER · L01", "The first legacy paragraph confirms older published services still render.", false],
+        ["PEOPLE · L02", "The second paragraph uses the all-voice treatment and should stay readable.", true],
+        ["LEADER · L03", "A longer legacy paragraph provides enough material to wrap across several lines when the global text scale is increased. Its final words must remain present.", false],
+        ["ALL · L04", "The legacy reading ends here without skipped or duplicated content.", true]
+      ],
+      "time": "00:12",
+      "mins": "3m",
+      "host": "Leader and people"
+    },
+    {
+      "type": "chords",
+      "kind": "Chords only",
+      "title": "Instrumental Chart Rehearsal",
+      "artist": "Synthetic test content",
+      "key": "D",
+      "tempo": "6/8 · 68",
+      "mins": "3m",
+      "time": "00:15",
+      "host": "Band",
+      "rights": "Synthetic QA fixture",
+      "sections": [
+        {"label":"Intro · C01","bars":[["D","D/F#","Gmaj9","A7sus4"]]},
+        {"label":"Verse · C02","bars":[["Bm7","A/C#","Dmaj9(add13)","G6/9"]]},
+        {"label":"Bridge · C03","bars":[["Em11","D/F#","Gmaj7","A7(b9)"]]},
+        {"label":"Outro · C04","bars":[["D(add9)","G/D","D(add9)","D"]]}
+      ]
+    },
+    {
+      "type": "pdf",
+      "kind": "PDF",
+      "title": "Two-Page PDF Isolation Check",
+      "src": "device-test-pages.pdf",
+      "time": "00:18",
+      "mins": "2m",
+      "host": "Device QA"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+	"name": "stage-binder-web",
+	"private": true,
+	"description": "St. Thomas stage app + set publishing Worker (set.example.org)",
+	"type": "module",
+	"scripts": {
+		"build": "npm run check:tokens && npm run build:core && npm run build:markdown && npm run build:pdf && npm run build:brand && npm run build:sw",
+		"build:core": "node ../scripts/build-web-core.mjs",
+		"build:markdown": "node scripts/build-markdown.mjs",
+		"build:pdf": "node scripts/build-pdf.mjs",
+		"build:brand": "node scripts/build-brand.mjs",
+		"build:sw": "node scripts/build-sw.mjs",
+		"check:tokens": "node scripts/check-tokens.mjs",
+		"predev": "npm run build",
+		"dev": "wrangler dev",
+		"seed": "node scripts/seed-dev.mjs",
+		"seed:demo": "node scripts/seed-dev.mjs --demo",
+		"deploy": "npm run build && wrangler deploy",
+		"tail": "wrangler tail"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.1",
+		"wrangler": "^4.114.0"
+	},
+	"dependencies": {
+		"dompurify": "^3.4.12",
+		"markdown-it": "^14.3.0",
+		"pdfjs-dist": "6.1.200"
+	}
+}
