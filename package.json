@@ -12,7 +12,7 @@
 		"build:stage": "tsc -noEmit -skipLibCheck && STAGE_WEB=1 node esbuild.config.mjs production",
 		"lint": "eslint src",
 		"version:check": "node scripts/check-version.mjs",
-		"test": "npm run test:core && npm run test:ui && npm run test:web && npm run test:worker && npm run test:sw && npm run test:service && npm run test:community",
+		"test": "npm run test:core && npm run test:ui && npm run test:web && npm run test:worker && npm run test:sw && npm run test:service && npm run test:community && npm run test:migrate",
 		"test:core": "node scripts/run-tests.mjs",
 		"test:ui": "node scripts/run-ui-tests.mjs",
 		"test:web": "node --test test/web-markdown.test.mjs",
@@ -20,12 +20,15 @@
 		"test:sw": "node --test test/web-sw.test.mjs",
 		"test:service": "node --test test/service-builder.test.mjs",
 		"test:community": "node --test test/community-build.test.mjs",
+		"test:migrate": "node --test test/migrate-plugin-id.test.mjs",
 		"install:dev": "npm run build && node scripts/install-vault.mjs dev",
+		"install:stage": "npm run build:stage && node scripts/install-vault.mjs dev",
 		"install:release": "node scripts/fetch-release.mjs && node scripts/install-vault.mjs release",
 		"seed:release": "node scripts/seed-release-vault.mjs",
 		"install:vault": "npm run install:dev",
 		"service:build": "node scripts/service-build.mjs",
-		"service:new": "node scripts/service-build.mjs --new"
+		"service:new": "node scripts/service-build.mjs --new",
+		"migrate:plugin-id": "node scripts/migrate-plugin-id.mjs"
 	},
 	"keywords": [
 		"obsidian",
