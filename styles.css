@@ -1462,6 +1462,15 @@ button.sb-stage-drawer-row:disabled {
 		page-break-inside: avoid;
 	}
 
+	/* A section label never ends a page: it travels with the first chord line
+	   under it. Put the avoid on the label, not on its .row: the label row is a
+	   flex container, and the label is the box Chrome keeps with what follows. */
+	.sb-chart .comment,
+	.sb-chart h3.label {
+		break-after: avoid;
+		page-break-after: avoid;
+	}
+
 	.sb-chart-diagrams {
 		break-inside: avoid;
 		page-break-inside: avoid;

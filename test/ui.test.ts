@@ -485,6 +485,8 @@ test("print notes break one song per page and keep each chord line whole", () =>
 	// avoiding breaks inside it made the whole song jump off its own heading.
 	assert.match(css, /\.sb-chart \.row\s*\{[^}]*break-inside:\s*avoid;[^}]*page-break-inside:\s*avoid;/);
 	assert.doesNotMatch(css, /\.sb-chart \.paragraph \{[^}]*break-inside/);
+	// A section label travels with its first chord line instead of ending a page.
+	assert.match(css, /\.sb-chart \.comment,\s*\n\s*\.sb-chart h3\.label\s*\{[^}]*break-after:\s*avoid;[^}]*page-break-after:\s*avoid;/);
 	assert.match(share, /export function printSongLines/);
 	assert.match(share, /export function stripTitleDirective/);
 	assert.match(main, /printSongLines\(\{ title: entry\.file\.basename, keyLabel, text \}, i > 0\)/);
