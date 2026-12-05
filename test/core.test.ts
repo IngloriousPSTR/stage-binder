@@ -587,7 +587,7 @@ test("expandForm output is unaffected by quoted cues", () => {
 });
 
 import { detectAutoscroll } from "../src/core/chordpro";
-import { prepareSongText, shareFileName } from "../src/core/share";
+import { prepareSongText, printSongHeading, printSongLines, shareFileName } from "../src/core/share";
 import { parseRunsheet, formatClock, formatDuration } from "../src/core/runsheet";
 
 // --- v0.4.0: autoscroll directive ---------------------------------------------
@@ -639,6 +639,50 @@ test("prepareSongText without a target keeps the song's key", () => {
 test("shareFileName numbers and labels song files", () => {
 	assert.equal(shareFileName(0, "Amazing Grace", "Eb"), "01 Amazing Grace (Eb).chordpro");
 	assert.equal(shareFileName(11, "What/If: A Song?", null), "12 WhatIf A Song.chordpro");
+});
+
+// --- print note: one song per page ---------------------------------------------
+
+test("print note opens each song with a title and key heading", () => {
+	const first = printSongHeading({ title: "Abide With Me", keyLabel: "D", text: "" }, false);
+	const next = printSongHeading({ title: "Brother", keyLabel: "F#m", text: "" }, true);
+	assert.equal(first, '<h2 class="sb-print-song">Abide With Me (D)</h2>');
+	assert.equal(next, '<h2 class="sb-print-song sb-print-song-page">Brother (F#m)</h2>');
+	// No key: no empty parentheses.
+	assert.equal(
+		printSongHeading({ title: "Unknown Key", keyLabel: null, text: "" }, true),
+		'<h2 class="sb-print-song sb-print-song-page">Unknown Key</h2>'
+	);
+	// Song text can hold HTML; the heading escapes it.
+	assert.equal(
+		printSongHeading({ title: 'A & B <script>"x"', keyLabel: "G", text: "" }, false),
+		'<h2 class="sb-print-song">A &amp; B &lt;script&gt;&quot;x&quot; (G)</h2>'
+	);
+});
+
+test("print note marks page breaks between songs, not before the first", () => {
+	const songs = [
+		{ title: "Abide With Me", keyLabel: "D", text: "{title: Abide With Me}\n[D]La\n\n" },
+		{ title: "Brother", keyLabel: "F#m", text: "{title: Brother}\n[F#m]La\n" },
+		{ title: "Be Thou My Vision", keyLabel: "D", text: "{title: Be Thou My Vision}\n[D]La\n" }
+	];
+	const lines = songs.flatMap((song, i) => printSongLines(song, i > 0));
+	const headings = lines.filter((line) => line.startsWith("<h2 "));
+	assert.equal(headings.length, 3);
+	assert.doesNotMatch(headings[0], /sb-print-song-page/);
+	assert.match(headings[1], /sb-print-song-page/);
+	assert.match(headings[2], /sb-print-song-page/);
+	// Each song is one self-contained fenced block, the heading closed off by a
+	// blank line so Obsidian does not swallow the fence into the HTML block.
+	assert.equal(lines.filter((line) => line === "```chordpro").length, 3);
+	for (let i = 0; i < lines.length; i++) {
+		if (lines[i] !== "```chordpro") continue;
+		assert.equal(lines[i - 1], "");
+		assert.ok(lines[i - 2].startsWith("<h2 "));
+		assert.equal(lines[i + 2], "```");
+	}
+	// No stray horizontal rules left between songs.
+	assert.ok(!lines.includes("---"));
 });
 
 // --- v0.4.0: run sheet ----------------------------------------------------------

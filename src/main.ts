@@ -18,7 +18,7 @@ import {
 	transposeSource
 } from "./core/chordpro";
 import { KEY_OPTIONS, Mode, diatonicChords } from "./core/theory";
-import { prepareSongText, shareFileName } from "./core/share";
+import { prepareSongText, printSongLines, shareFileName } from "./core/share";
 import { songLibraryFolderForExtension } from "./core/import";
 import { buildCcliReport, CcliReport, isLikelySong, parseServiceDate, ServiceUsage, songMetaFromText, SongUsage } from "./core/ccli";
 import { ToolboxView, TOOLBOX_VIEW_TYPE } from "./ui/toolbox";
@@ -999,10 +999,16 @@ export default class StageBinderPlugin extends Plugin {
 			"",
 			`Generated from [[${source.basename}]] by Stage Binder. Rerun "Setlist: create print note" after changing the set, then use File > Export to PDF.`
 		];
-		for (const entry of songs) {
+		for (let i = 0; i < songs.length; i++) {
+			const entry = songs[i];
 			try {
 				const raw = await this.app.vault.read(entry.file);
-				lines.push("", "---", "", "```chordpro", prepareSongText(raw, entry.key).trimEnd(), "```");
+				const text = prepareSongText(raw, entry.key);
+				// The printed key is the one the chart is transposed into; fall back
+				// to the setlist's own label when the song declares no {key:}.
+				const key = detectKey(text);
+				const keyLabel = key ? key.tonic + (key.minor ? "m" : "") : entry.label;
+				lines.push(...printSongLines({ title: entry.file.basename, keyLabel, text }, i > 0));
 			} catch (err) {
 				console.error("Stage Binder: print note failed for", entry.file.path, err);
 				lines.push("", `> Could not read ${entry.file.basename}.`);

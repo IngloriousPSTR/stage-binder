@@ -469,6 +469,22 @@ test("accessibility and narrow-screen CSS contracts remain in the plugin stylesh
 	assert.match(hover, /mount: \(\) => dom\.parentElement\?\.classList\.add\("sb-hover-tooltip-host"\)/);
 });
 
+test("print notes break one song per page and keep the heading with its chart", () => {
+	const css = readFileSync("styles.css", "utf8");
+	const share = readFileSync("src/core/share.ts", "utf8");
+	const main = readFileSync("src/main.ts", "utf8");
+	// The break is attached to the song heading, once per song after the first.
+	assert.match(css, /\.sb-print-song-page\s*\{[^}]*break-before:\s*page;[^}]*page-break-before:\s*always;/);
+	assert.match(css, /\.sb-print-song\s*\{[^}]*break-after:\s*avoid;[^}]*page-break-after:\s*avoid;/);
+	// On screen the heading is just the gap between songs.
+	assert.match(css, /\.sb-print-song\s*\{\s*margin-top:\s*1em;/);
+	// The break must not cancel itself: no last-child override.
+	assert.doesNotMatch(css, /sb-print-song[^{]*:last-child/);
+	assert.match(share, /export function printSongLines/);
+	assert.match(share, /class="\$\{cls\}"/);
+	assert.match(main, /printSongLines\(\{ title: entry\.file\.basename, keyLabel, text \}, i > 0\)/);
+});
+
 test("plugin settings provide vault folder search and stage file-type controls", () => {
 	const settings = readFileSync("src/ui/settings.ts", "utf8");
 	const main = readFileSync("src/main.ts", "utf8");

@@ -1400,9 +1400,32 @@ button.sb-stage-drawer-row:disabled {
 	border: none;
 }
 
+/* --- Print note (Setlist: create print note) --- */
+
+/* Screen: the song headings separate songs; the first sits under the note's
+   intro line. */
+.sb-print-song {
+	margin-top: 1em;
+}
+
 /* --- Print (Obsidian's Export to PDF uses print styles) --- */
 
 @media print {
+	/* One song per sheet: every song after the first starts a new page. The
+	   break lives on its heading (a self-contained HTML block), so no empty
+	   marker element and no last-child cancel is needed. */
+	.sb-print-song-page {
+		break-before: page;
+		page-break-before: always;
+	}
+
+	/* The heading always travels with the chart it names. */
+	.sb-print-song {
+		margin-top: 0;
+		break-after: avoid;
+		page-break-after: avoid;
+	}
+
 	.sb-chart-controls {
 		display: none;
 	}
