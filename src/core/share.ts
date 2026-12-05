@@ -69,10 +69,23 @@ export function printSongHeading(entry: PrintSongEntry, startsPage: boolean): st
 }
 
 /**
+ * Drop the {title: ...} directive from prepared song text. The print note's
+ * heading already names the song and carries the key, so the chart's own
+ * h1 would print the title a second time; subtitle and artist stay.
+ */
+export function stripTitleDirective(text: string): string {
+	return text
+		.split(/\r?\n/)
+		.filter((line) => !/^\s*\{\s*title\s*:/i.test(line))
+		.join("\n")
+		.replace(/^\s*\n/, "");
+}
+
+/**
  * Markdown lines for one song: heading, blank line (which closes the HTML
  * block), then the fenced ChordPro block. startsPage adds the class that
  * breaks to a new sheet in print; the first song follows the note's intro.
  */
 export function printSongLines(entry: PrintSongEntry, startsPage: boolean): string[] {
-	return ["", printSongHeading(entry, startsPage), "", "```chordpro", entry.text.trimEnd(), "```"];
+	return ["", printSongHeading(entry, startsPage), "", "```chordpro", stripTitleDirective(entry.text).trimEnd(), "```"];
 }

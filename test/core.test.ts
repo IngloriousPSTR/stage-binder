@@ -587,7 +587,7 @@ test("expandForm output is unaffected by quoted cues", () => {
 });
 
 import { detectAutoscroll } from "../src/core/chordpro";
-import { prepareSongText, printSongHeading, printSongLines, shareFileName } from "../src/core/share";
+import { prepareSongText, printSongHeading, printSongLines, shareFileName, stripTitleDirective } from "../src/core/share";
 import { parseRunsheet, formatClock, formatDuration } from "../src/core/runsheet";
 
 // --- v0.4.0: autoscroll directive ---------------------------------------------
@@ -642,6 +642,19 @@ test("shareFileName numbers and labels song files", () => {
 });
 
 // --- print note: one song per page ---------------------------------------------
+
+test("print note drops the chart's own title but keeps subtitle and artist", () => {
+	const text = "{title: Abide With Me}\n{subtitle: (based on a recording)}\n{artist: Henry Lyte}\n{key: D}\n[D]La\n";
+	assert.equal(stripTitleDirective(text), "{subtitle: (based on a recording)}\n{artist: Henry Lyte}\n{key: D}\n[D]La\n");
+	// A title only counts as a directive on its own line, and body text is untouched.
+	assert.equal(stripTitleDirective("[D]{title: not a directive}\n"), "[D]{title: not a directive}\n");
+	assert.equal(stripTitleDirective("  { Title : Spaced }\n[D]La"), "[D]La");
+	const lines = printSongLines({ title: "Abide With Me", keyLabel: "D", text }, true);
+	const block = lines[lines.indexOf("```chordpro") + 1];
+	assert.doesNotMatch(block, /\{title:/i);
+	assert.match(block, /\{subtitle: \(based on a recording\)\}/);
+	assert.match(block, /\{artist: Henry Lyte\}/);
+});
 
 test("print note opens each song with a title and key heading", () => {
 	const first = printSongHeading({ title: "Abide With Me", keyLabel: "D", text: "" }, false);

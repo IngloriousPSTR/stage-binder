@@ -1419,11 +1419,11 @@ button.sb-stage-drawer-row:disabled {
 		page-break-before: always;
 	}
 
-	/* The heading always travels with the chart it names. */
+	/* No gap above a heading that starts a page. break-after is deliberately
+	   absent: asking Chrome to keep the heading with the chart can push the
+	   whole chart block to the next page and strand the heading. */
 	.sb-print-song {
 		margin-top: 0;
-		break-after: avoid;
-		page-break-after: avoid;
 	}
 
 	.sb-chart-controls {
@@ -1453,8 +1453,11 @@ button.sb-stage-drawer-row:disabled {
 		color: black;
 	}
 
-	/* Keep a section's chords and lyrics on one page for music stands. */
-	.sb-chart .paragraph {
+	/* Keep a chord line with its lyric line for music stands. The unit is the
+	   row, not the paragraph: ChordSheetJS emits a whole song body as one
+	   .paragraph, so break-inside: avoid on the paragraph made each song an
+	   unbreakable box that jumped to the next page and left its heading alone. */
+	.sb-chart .row {
 		break-inside: avoid;
 		page-break-inside: avoid;
 	}
