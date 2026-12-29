@@ -40,7 +40,16 @@ export class ItemView extends Component {
 }
 
 export class Notice {
-	constructor(public message: string) {}
+	/** Every message shown, so tests can assert on them. */
+	static shown: string[] = [];
+
+	constructor(public message: string) {
+		Notice.shown.push(message);
+	}
+
+	hide(): void {
+		Notice.shown.push(`hidden: ${this.message}`);
+	}
 }
 
 export class App {}
@@ -84,3 +93,39 @@ export function sanitizeHTMLToDom(html: string): DocumentFragment {
 	template.innerHTML = html;
 	return template.content;
 }
+
+/** Tests flip isDesktopApp to exercise the mobile path. */
+export const Platform = { isDesktopApp: true, isMacOS: true, isWin: false };
+
+// Enough of the API surface to load src/main.ts and call its methods. Tests set
+// `app` and `settings` themselves; onload() is never run here.
+export class Plugin extends Component {
+	constructor(public app: any, public manifest: unknown) {
+		super();
+	}
+}
+
+export class PluginSettingTab {}
+
+export class SuggestModal extends Modal {}
+
+export class FuzzySuggestModal extends Modal {}
+
+export class EditorSuggest {}
+
+export class AbstractInputSuggest {}
+
+/** Tests set `file` and `data`: the text in the editor, saved or not. */
+export class MarkdownView {
+	constructor(public file: TFile | null, public data: string, public mode = "preview") {}
+
+	getMode(): string {
+		return this.mode;
+	}
+
+	getViewData(): string {
+		return this.data;
+	}
+}
+
+export class TFolder {}

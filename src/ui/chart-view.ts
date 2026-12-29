@@ -2,7 +2,7 @@
 // .chordpro (or .md) file with transpose controls, Nashville toggle, capo
 // shapes, diagram strip (v0.1), zoom, two columns, autoscroll (v0.2), and the
 // form/roadmap toggle plus performance mode entry (v0.3).
-import { ItemView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Platform, TFile, WorkspaceLeaf } from "obsidian";
 import type StageBinderPlugin from "../main";
 import {
 	detectAudio,
@@ -24,8 +24,11 @@ import {
 	attachChordClicks,
 	Autoscroller,
 	formHighlighter,
-	setChartHtml
+	setChartHtml,
+	SHAPES_HINT
 } from "./render-song";
+import { isPrintNoteText, markShapeChords } from "../core/share";
+import { printChart, savePdfHint } from "./print";
 import { buildServiceContext, listSetlistFiles, ServiceContext, ServiceEntry } from "./service-context";
 import { StageChrome } from "./stage-chrome";
 
@@ -46,6 +49,8 @@ export class ChartView extends ItemView {
 	private formOn = true;
 	private scroller: Autoscroller;
 	private chartScrollEl: HTMLElement | null = null;
+	/** The chart on screen and the ChordPro text behind it, for printing. */
+	private shownChart: { el: HTMLElement; source: string; isPrintNote: boolean } | null = null;
 	private scrollBtnEl: HTMLElement | null = null;
 	private speedEl: HTMLElement | null = null;
 	/** The song's {autoscroll: N} speed, and any live +/- adjustment on top. */
@@ -55,6 +60,8 @@ export class ChartView extends ItemView {
 	private serviceFile: TFile | null = null;
 	private serviceContext: ServiceContext | null = null;
 	private chrome: StageChrome | null = null;
+	/** An export is starting; a second tap must not start another. */
+	private exporting = false;
 	/** Invalidates a cachedRead when a newer render starts. */
 	private renderGeneration = 0;
 
@@ -213,6 +220,7 @@ export class ChartView extends ItemView {
 		}
 		const root = this.contentEl;
 		root.empty();
+		this.shownChart = null;
 		root.addClass("sb-chart-view", "sb-preview-view");
 
 		if (!this.file) {
@@ -251,7 +259,13 @@ export class ChartView extends ItemView {
 			position: this.serviceContext && currentIndex >= 0 ? `${currentIndex + 1} / ${this.serviceContext.entries.length}` : "",
 			cardsSelectable: false,
 			onChooseService: (service) => void this.attachService(service),
-			onSelectEntry: (entry) => void this.selectServiceEntry(entry)
+			onSelectEntry: (entry) => void this.selectServiceEntry(entry),
+			action: {
+				icon: "file-down",
+				text: "Export PDF",
+				label: Platform.isDesktopApp ? "Export PDF or print" : "Export PDF",
+				run: () => void this.printChart()
+			}
 		});
 		root.prepend(this.chrome.topbar);
 		this.chrome.setTools((panel) => this.renderTools(panel, chart.meta.key, key !== undefined, capo, form !== null));
@@ -266,7 +280,8 @@ export class ChartView extends ItemView {
 		if (this.plugin.settings.chordTapDock) {
 			attachChordClicks(body, (symbol) => void this.plugin.openChordDock(symbol));
 		}
-		appendMetaLine(body, chart, capo, this.shapes && capo > 0 ? " (shape chords)" : "");
+		const shapesOn = this.shapes && capo > 0;
+		appendMetaLine(body, chart, capo, shapesOn ? SHAPES_HINT : "");
 		const audio = detectAudio(resolved);
 		if (audio) appendAudioLine(body, this.app, this.file.path, audio);
 		if (form && this.formOn && this.plugin.settings.formStripPreview) appendFormStrip(body, form);
@@ -278,6 +293,11 @@ export class ChartView extends ItemView {
 		if (this.plugin.settings.diagramPlacement === "chart-top" && !this.nashville) {
 			appendDiagramStrip(body, displaySource);
 		}
+		this.shownChart = {
+			el: body,
+			source: shapesOn ? markShapeChords(displaySource) : displaySource,
+			isPrintNote: file.extension === "md" && isPrintNoteText(raw)
+		};
 
 		this.formUpdater =
 			form && this.formOn && this.plugin.settings.formHighlight
@@ -338,6 +358,47 @@ export class ChartView extends ItemView {
 		const view = row("View");
 		button(view, "Performance", "Enter performance mode", () => void this.plugin.enterPerformanceMode());
 		this.syncScrollUi();
+	}
+
+	/**
+	 * Export PDF: the chart as shown, on paper or as a PDF from the print dialog.
+	 * Mobile apps have no print dialog, so there (or if the dialog fails) the
+	 * same chart becomes a one-song print note for Obsidian's Export to PDF.
+	 */
+	async printChart(): Promise<void> {
+		if (this.exporting) return;
+		this.exporting = true;
+		try {
+			await this.exportChart();
+		} finally {
+			this.exporting = false;
+		}
+	}
+
+	private async exportChart(): Promise<void> {
+		if (!this.file || !this.shownChart) {
+			new Notice("Open a song file first.");
+			return;
+		}
+		// Already the paper version. Printing it again would wrap it in a second one.
+		if (this.shownChart.isPrintNote) {
+			await this.plugin.openPrintNote(this.file);
+			return;
+		}
+		const { file, shownChart } = this;
+		if (Platform.isDesktopApp) {
+			const hint = new Notice(savePdfHint(), 20000);
+			// The dialog can stop the window from drawing, so show the hint first.
+			await new Promise((resolve) => window.setTimeout(resolve, 60));
+			try {
+				printChart(shownChart.el, file.basename);
+				return;
+			} catch (err) {
+				hint.hide();
+				console.error("Stage Binder: print dialog failed", err);
+			}
+		}
+		await this.plugin.createSongPrintNote(file, shownChart.source);
 	}
 
 	private async attachService(service: TFile): Promise<void> {

@@ -88,6 +88,61 @@ const SUFFIX_ALIASES: Record<string, string> = {
 
 const CHORD_SYMBOL_RE = /^([A-G][#b]?)([^/\s]*)(?:\/([A-G][#b]?))?$/;
 
+// chords-db has no power chords for any root ("5" is not one of its suffixes),
+// so [D5] or [E5] drew nothing anywhere. These are the standard root-fifth-octave
+// grips: the open shape where one exists, then the movable shapes with the root
+// on the low E and A strings, lowest on the neck first.
+const POWER_SUFFIX = "5";
+const LOW_E_CHROMA = 4;
+const LOW_A_CHROMA = 9;
+
+const DB_KEY_CHROMA: Record<string, number> = {
+	C: 0, Csharp: 1, D: 2, Eb: 3, E: 4, F: 5, Fsharp: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11
+};
+
+const OPEN_POWER_POSITIONS: Record<string, DbPosition> = {
+	E: { frets: [0, 2, 2, -1, -1, -1], fingers: [0, 1, 2, 0, 0, 0], baseFret: 1, barres: [] },
+	A: { frets: [-1, 0, 2, 2, -1, -1], fingers: [0, 0, 1, 2, 0, 0], baseFret: 1, barres: [] },
+	D: { frets: [-1, -1, 0, 2, 3, -1], fingers: [0, 0, 0, 1, 3, 0], baseFret: 1, barres: [] }
+};
+
+/** The movable root-fifth-octave grip with its root at `fret` on string `rootIndex` (0 = low E). */
+function movablePowerPosition(rootIndex: number, fret: number): DbPosition {
+	// Like chords-db, draw from the nut while the whole grip still fits there.
+	const baseFret = fret + 2 <= NUM_FRETS ? 1 : fret;
+	const low = fret - baseFret + 1;
+	const frets = [-1, -1, -1, -1, -1, -1];
+	const fingers = [0, 0, 0, 0, 0, 0];
+	[low, low + 2, low + 2].forEach((value, i) => {
+		frets[rootIndex + i] = value;
+		fingers[rootIndex + i] = [1, 3, 4][i];
+	});
+	return { frets, fingers, baseFret, barres: [] };
+}
+
+function powerChord(dbKey: string): DbChord {
+	const chroma = DB_KEY_CHROMA[dbKey];
+	const movable = [
+		{ rootIndex: 0, fret: (chroma - LOW_E_CHROMA + 12) % 12 },
+		{ rootIndex: 1, fret: (chroma - LOW_A_CHROMA + 12) % 12 }
+	]
+		// Fret 0 is the open shape, listed above with its own fingering.
+		.filter((grip) => grip.fret > 0)
+		.sort((a, b) => a.fret - b.fret)
+		.map((grip) => movablePowerPosition(grip.rootIndex, grip.fret));
+	const open = OPEN_POWER_POSITIONS[dbKey];
+	return { key: dbKey, suffix: POWER_SUFFIX, positions: open ? [open, ...movable] : movable };
+}
+
+/** chords-db's entries for a root, plus the power chord it lacks. */
+function chordEntries(dbKey: string): DbChord[] | null {
+	const entries = db.chords[dbKey];
+	if (!entries) return null;
+	// Prefer the database's own voicings if a later version ships them.
+	if (entries.some((c) => c.suffix === POWER_SUFFIX)) return entries;
+	return [...entries, powerChord(dbKey)];
+}
+
 /** The root note of a chord symbol ("F#m7" -> "F#"), or null if unparseable. */
 export function chordRoot(symbol: string): string | null {
 	const m = symbol.trim().match(CHORD_SYMBOL_RE);
@@ -103,15 +158,15 @@ const DB_SUFFIX_TO_WRITTEN: Record<string, string> = {
 };
 
 /**
- * Every voicing quality chords-db has for a root, as written chord symbols
- * ("D" -> ["D", "Dm", "Ddim", "Dsus2", "Dsus4", ... "D/F#", "D/A"]).
+ * Every voicing quality available for a root, as written chord symbols
+ * ("D" -> ["D", "Dm", "Ddim", "Dsus2", "Dsus4", ... "D/F#", "D/A", "D5"]).
  * Each returned symbol round-trips through findChord(). Empty if the root is
  * outside the 12 pitch classes.
  */
 export function chordVariations(root: string): string[] {
 	const dbKey = KEY_LOOKUP[root];
 	if (!dbKey) return [];
-	const entries = db.chords[dbKey];
+	const entries = chordEntries(dbKey);
 	if (!entries) return [];
 	return entries.map((c) => root + (DB_SUFFIX_TO_WRITTEN[c.suffix] ?? c.suffix));
 }
@@ -136,7 +191,7 @@ export function findChord(symbol: string): DbChord | null {
 
 	const dbKey = KEY_LOOKUP[root];
 	if (!dbKey) return null;
-	const entries = db.chords[dbKey];
+	const entries = chordEntries(dbKey);
 	if (!entries) return null;
 
 	const suffix = SUFFIX_ALIASES[rawSuffix] ?? rawSuffix;

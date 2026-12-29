@@ -2,10 +2,10 @@
 // the chart reading view, the setlist view, performance mode, the ```chordpro
 // code block renderer, the hover tooltip editor extension, the importers, and
 // the commands (formatter, transpose, autoscroll, setlist navigation).
-import { Editor, MarkdownView, Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
+import { Editor, MarkdownView, Menu, Notice, OpenViewState, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { Extension } from "@codemirror/state";
 import { formatLyrics } from "./core/formatter";
-import { applyFrontmatter, extractChordproBlocks, metaToDirectives, splitFrontmatter, yamlValue } from "./core/frontmatter";
+import { applyFrontmatter, chordproBlocks, extractChordproBlocks, metaToDirectives, splitFrontmatter, yamlValue } from "./core/frontmatter";
 import {
 	AccidentalsPref,
 	NOTE_CHROMA,
@@ -18,7 +18,17 @@ import {
 	transposeSource
 } from "./core/chordpro";
 import { KEY_OPTIONS, Mode, diatonicChords } from "./core/theory";
-import { prepareSongText, shareFileName } from "./core/share";
+import {
+	buildSetlistPrintNote,
+	buildSongPrintNote,
+	isPrintNoteText,
+	isUnchangedPrintNote,
+	PrintNoteItem,
+	prepareSongText,
+	printNoteSetlist,
+	printNoteSourceName,
+	shareFileName
+} from "./core/share";
 import { songLibraryFolderForExtension } from "./core/import";
 import { buildCcliReport, CcliReport, isLikelySong, parseServiceDate, ServiceUsage, songMetaFromText, SongUsage } from "./core/ccli";
 import { ToolboxView, TOOLBOX_VIEW_TYPE } from "./ui/toolbox";
@@ -27,6 +37,7 @@ import { ChartView, CHART_VIEW_TYPE } from "./ui/chart-view";
 import { SetlistView, SETLIST_VIEW_TYPE } from "./ui/setlist-view";
 import { RunsheetView, RUNSHEET_VIEW_TYPE } from "./ui/runsheet-view";
 import { PerformanceMode } from "./ui/performance";
+import { clearAllPrintSheets } from "./ui/print";
 import { AUDIO_EXTENSIONS, collectSetlistSongs, isSongFile, isStageFileEnabled, SetlistEntry } from "./ui/render-song";
 import type { StageFileTypes } from "./ui/render-song";
 import { renderChordproBlock } from "./ui/codeblock";
@@ -107,6 +118,9 @@ interface StageBinderSettings {
 	/** Expanded sections in the job-based Toolbox. Legacy song/tools ids migrate in the view. */
 	toolboxOpenSections: string[];
 }
+
+/** Print notes open as they will look on paper, not as text to edit. */
+const RENDERED: OpenViewState = { state: { mode: "preview" } };
 
 const DEFAULT_SETTINGS: StageBinderSettings = {
 	lastKeyId: "C-major",
@@ -256,6 +270,14 @@ export default class StageBinderPlugin extends Plugin {
 			editorCallback: (editor) => this.formatLyricsInEditor(editor)
 		});
 
+		// Obsidian's Export to PDF prints a song file as its ChordPro text. Point
+		// to Preview, where Export PDF makes the chart, in that same menu.
+		this.registerEvent(
+			this.app.workspace.on("file-menu", (menu, file, _source, leaf) => {
+				if (file instanceof TFile) this.addPreviewMenuItem(menu, file, leaf);
+			})
+		);
+
 		this.addCommand({
 			id: "open-chart-preview",
 			name: "Preview chart (chords over lyrics)",
@@ -264,6 +286,16 @@ export default class StageBinderPlugin extends Plugin {
 				const ok = !!file && (file.extension === "chordpro" || file.extension === "md");
 				if (!checking && ok) void this.openChartPreview();
 				return ok;
+			}
+		});
+
+		this.addCommand({
+			id: "print-chart",
+			name: "Export chart as PDF or print",
+			checkCallback: (checking) => {
+				const file = this.getActiveSongFile();
+				if (!checking && file) void this.printSong(file);
+				return !!file;
 			}
 		});
 
@@ -446,6 +478,7 @@ export default class StageBinderPlugin extends Plugin {
 
 	onunload(): void {
 		this.performance.close();
+		clearAllPrintSheets();
 		for (const { cssVar } of APPEARANCE_VARS) {
 			document.body.style.removeProperty(cssVar);
 		}
@@ -820,12 +853,36 @@ export default class StageBinderPlugin extends Plugin {
 			})(),
 			this.setlistView()?.getFile() ?? null
 		];
-		for (const source of candidates) {
-			if (!source) continue;
+		for (const candidate of candidates) {
+			if (!candidate) continue;
+			const source = await this.setlistBehind(candidate);
 			const songs = await collectSetlistSongs(this.app, source);
 			if (songs.length > 0) return { source, songs };
 		}
 		return null;
+	}
+
+	/**
+	 * The setlist a print note was made from; any other file is its own answer.
+	 * A print note links to its setlist, not to the songs, so taking the note as
+	 * the set would print the setlist's text as if it were a song.
+	 */
+	private async setlistBehind(file: TFile): Promise<TFile> {
+		const seen = new Set<string>();
+		let source = file;
+		while (source.extension === "md" && !seen.has(source.path)) {
+			seen.add(source.path);
+			const text = await this.app.vault.read(source);
+			const name = isPrintNoteText(text) ? printNoteSetlist(text) : null;
+			if (!name) return source;
+			// The stamp settles which "Sunday" it was when several folders have one.
+			const next =
+				this.app.vault.getMarkdownFiles().find((f) => f.basename === name && isUnchangedPrintNote(text, f.path)) ??
+				this.app.metadataCache.getFirstLinkpathDest(name, source.path);
+			if (!next) return source;
+			source = next;
+		}
+		return source;
 	}
 
 	/**
@@ -858,29 +915,174 @@ export default class StageBinderPlugin extends Plugin {
 		// PDFs and images are stage assets; only songs go on paper.
 		const songs = ctx.songs.filter((entry) => isSongFile(entry.file));
 
-		const lines: string[] = [
-			`# ${source.basename}`,
-			"",
-			`Generated from [[${source.basename}]] by Stage Binder. Rerun "Setlist: create print note" after changing the set, then use File > Export to PDF.`
-		];
+		const items: PrintNoteItem[] = [];
 		for (const entry of songs) {
 			try {
 				const raw = await this.app.vault.read(entry.file);
-				lines.push("", "---", "", "```chordpro", prepareSongText(raw, entry.key).trimEnd(), "```");
+				items.push({ song: prepareSongText(raw, entry.key) });
 			} catch (err) {
 				console.error("Stage Binder: print note failed for", entry.file.path, err);
-				lines.push("", `> Could not read ${entry.file.basename}.`);
+				items.push({ problem: `Could not read ${entry.file.basename}.` });
 			}
 		}
 
-		const folder = await this.exportFolderFor(source);
-		const path = `${folder}${source.basename} - Print.md`;
-		const content = lines.join("\n") + "\n";
-		const existing = this.app.vault.getAbstractFileByPath(path);
-		const target = existing instanceof TFile ? existing : await this.app.vault.create(path, content);
-		if (existing instanceof TFile) await this.app.vault.process(existing, () => content);
-		await this.app.workspace.getLeaf(false).openFile(target);
-		new Notice(`Print note ready: ${path}`);
+		const content = buildSetlistPrintNote(source.path, source.basename, items);
+		const target = await this.savePrintNote(source, content);
+		if (target) await this.app.workspace.getLeaf(false).openFile(target, RENDERED);
+	}
+
+	/**
+	 * Save a print note as "<name> - Print.md", named after its source. Only an unedited print note of
+	 * the same source is replaced. Anything else at that path is left alone and
+	 * the note goes to the next free name ("<name> - Print 2.md"). The check
+	 * reads the file itself: the metadata cache can lag behind it.
+	 */
+	private async savePrintNote(
+		source: TFile,
+		content: string,
+		name = source.basename
+	): Promise<TFile | null> {
+		const { vault } = this.app;
+		try {
+			const base = `${await this.exportFolderFor(source)}${name} - Print`;
+			let kept = "";
+			for (let n = 1; ; n++) {
+				const path = n === 1 ? `${base}.md` : `${base} ${n}.md`;
+				const existing = vault.getAbstractFileByPath(path);
+				let target: TFile | null = null;
+				if (existing instanceof TFile) {
+					if (await this.replacePrintNote(existing, source.path, content)) target = existing;
+				} else if (!existing && !(await vault.adapter.exists(path))) {
+					// exists() also finds a file that Obsidian has not indexed yet, or
+					// one whose name differs only in upper and lower case.
+					target = await vault.create(path, content);
+				}
+				if (target) {
+					// On phones a notice covers the note's menu or its next step.
+					if (kept || Platform.isDesktopApp) new Notice(`Print note ready: ${path}.${kept}`);
+					return target;
+				}
+				kept ||= ` ${path} was left as it is: it was edited, or it is a different note.`;
+			}
+		} catch (err) {
+			console.error("Stage Binder: could not save the print note for", source.path, err);
+			new Notice("Could not save the print note; see the console for details.");
+			return null;
+		}
+	}
+
+	/** Replace a print note's text if it is still exactly as generated. */
+	private async replacePrintNote(file: TFile, sourcePath: string, content: string): Promise<boolean> {
+		if (!isUnchangedPrintNote(await this.app.vault.read(file), sourcePath)) return false;
+		// An open editor can hold typing that is not on disk yet.
+		for (const { view } of this.app.workspace.getLeavesOfType("markdown")) {
+			if (!(view instanceof MarkdownView) || view.file?.path !== file.path) continue;
+			if (!isUnchangedPrintNote(view.getViewData(), sourcePath)) return false;
+		}
+		// Checked again inside process(), which reads and writes in one step.
+		let replaced = false;
+		await this.app.vault.process(file, (current) => {
+			replaced = isUnchangedPrintNote(current, sourcePath);
+			return replaced ? content : current;
+		});
+		return replaced;
+	}
+
+	/** Add a way to Preview to an open song's own menu. Other notes keep theirs. */
+	private addPreviewMenuItem(menu: Menu, file: TFile, leaf?: WorkspaceLeaf): void {
+		const view = leaf?.view;
+		if (!(view instanceof MarkdownView) || view.file?.path !== file.path) return;
+		const text = view.getViewData();
+		if (isPrintNoteText(text) || !isLikelySong(applyFrontmatter(text), file.extension)) return;
+		menu.addItem((item) =>
+			item
+				.setSection("action")
+				.setTitle("Preview chart for PDF export")
+				.setIcon("music")
+				.onClick(() => void this.openChartPreview(file))
+		);
+	}
+
+	/** Print one song from its Preview, opening the Preview first if needed. */
+	private async printSong(file: TFile): Promise<void> {
+		if (file.extension === "md" && isPrintNoteText(await this.app.vault.read(file))) {
+			await this.openPrintNote(file);
+			return;
+		}
+		const showing = () => {
+			const active = this.app.workspace.getActiveViewOfType(ChartView);
+			const views = this.app.workspace.getLeavesOfType(CHART_VIEW_TYPE).map((leaf) => leaf.view);
+			return [active, ...views].find(
+				(view): view is ChartView => view instanceof ChartView && view.getFile()?.path === file.path
+			);
+		};
+		if (!showing()) await this.openChartPreview(file);
+		await showing()?.printChart();
+	}
+
+	/**
+	 * A one-song print note, for devices without a print dialog. The text is
+	 * the chart as the Preview shows it: key, form, capo shapes, Nashville.
+	 */
+	async createSongPrintNote(file: TFile, text: string): Promise<void> {
+		const content = buildSongPrintNote(file.path, file.basename, text);
+		const target = await this.savePrintNote(file, content);
+		if (target) await this.showNote(target);
+	}
+
+	/**
+	 * Printing a print note: it is the paper version already, so show it as it
+	 * is instead of wrapping it in a second one. Earlier versions did wrap them;
+	 * for such a note, show a clean one with the same songs. The note asked for
+	 * never changes.
+	 */
+	async openPrintNote(file: TFile): Promise<void> {
+		const { blocks, nested } = chordproBlocks(await this.app.vault.read(file));
+		if (nested) {
+			const clean = await this.cleanPrintNote(file, blocks);
+			if (clean) await this.showNote(clean);
+			return;
+		}
+		new Notice(`${file.basename} is ready to export. Open its menu and choose Export to PDF. To update it, export the song or setlist again.`);
+		await this.showNote(file);
+	}
+
+	/** The clean version of a print note that holds another print note. */
+	private async cleanPrintNote(file: TFile, songs: string[]): Promise<TFile | null> {
+		const { vault } = this.app;
+		const name = printNoteSourceName(file.basename);
+		// Usually the note it was made from is still there.
+		const original = vault.getAbstractFileByPath(`${await this.exportFolderFor(file)}${name} - Print.md`);
+		if (original instanceof TFile && original.path !== file.path) {
+			const inside = chordproBlocks(await vault.read(original));
+			if (!inside.nested && JSON.stringify(inside.blocks) === JSON.stringify(songs)) {
+				new Notice(`${file.basename} is a print note of a print note. Opened ${original.basename} instead.`);
+				return original;
+			}
+		}
+		// Stamped with this note's own path, so it can only replace itself.
+		const content =
+			songs.length === 1
+				? buildSongPrintNote(file.path, name, songs[0])
+				: buildSetlistPrintNote(file.path, name, songs.map((song) => ({ song })));
+		return this.savePrintNote(file, content, name);
+	}
+
+	/** Show a print note, rendered, where it is already open, else in a new tab. */
+	private async showNote(file: TFile): Promise<void> {
+		const { workspace } = this.app;
+		const open = workspace
+			.getLeavesOfType("markdown")
+			.find(({ view }) => view instanceof MarkdownView && view.file?.path === file.path);
+		if (!open) {
+			await workspace.getLeaf("tab").openFile(file, RENDERED);
+			return;
+		}
+		if (open.view instanceof MarkdownView && open.view.getMode() !== "preview") {
+			await open.openFile(file, RENDERED);
+		}
+		await workspace.revealLeaf(open);
+		workspace.setActiveLeaf(open, { focus: true });
 	}
 
 	/**

@@ -4,17 +4,21 @@
 // frontmatter properties (key, capo, tempo...) feed the render as directives.
 import { setIcon } from "obsidian";
 import type StageBinderPlugin from "../main";
-import { detectKey, renderChart, transposeSource } from "../core/chordpro";
-import { metaToDirectives } from "../core/frontmatter";
+import { detectCapo, detectKey, renderChart, transposeSource } from "../core/chordpro";
+import { extractChordproBlocks, metaToDirectives } from "../core/frontmatter";
 import { toNashvilleSource } from "../core/nashville";
-import { appendDiagramStrip, attachChordClicks, setChartHtml } from "./render-song";
+import { hasShapeChords, isPrintNote } from "../core/share";
+import { appendDiagramStrip, appendMetaLine, attachChordClicks, setChartHtml, SHAPES_HINT } from "./render-song";
 
 export function renderChordproBlock(
 	plugin: StageBinderPlugin,
-	source: string,
+	text: string,
 	el: HTMLElement,
 	frontmatter?: Record<string, unknown> | null
 ): void {
+	// A print note made from a print note holds that whole note in its block.
+	// Show the song in it, not the note's text around the song.
+	const source = extractChordproBlocks(text) ?? text;
 	el.addClass("sb-codeblock");
 	let offset = 0;
 	let nashville = false;
@@ -24,6 +28,13 @@ export function renderChordproBlock(
 	const directives = frontmatter ? metaToDirectives(frontmatter, source) : [];
 	const resolved = directives.length > 0 ? directives.join("\n") + "\n\n" + source : source;
 	const key = detectKey(resolved) ?? undefined;
+
+	// "Top of the chart" (the default) means the Preview, so ordinary notes stay
+	// as written. A print note is the paper version of that chart and gets the
+	// same strip.
+	const forPrint = isPrintNote(frontmatter);
+	const placement = plugin.settings.diagramPlacement;
+	const showDiagrams = placement === "inline" || (placement === "chart-top" && forPrint);
 
 	const controls = el.createDiv({ cls: "sb-chart-controls sb-codeblock-controls" });
 	const body = el.createDiv({ cls: "sb-chart" });
@@ -61,8 +72,11 @@ export function renderChordproBlock(
 		nashBtn?.toggleClass("is-active", nashville);
 		let displaySource = transposeSource(resolved, offset, key);
 		if (nashville) displaySource = toNashvilleSource(displaySource);
-		setChartHtml(body, renderChart(displaySource, 0).html);
-		if (plugin.settings.diagramPlacement === "inline" && !nashville) {
+		const chart = renderChart(displaySource, 0);
+		setChartHtml(body, chart.html);
+		// Paper has no Tools panel, so the key and capo have to be on the page.
+		if (forPrint) appendMetaLine(body, chart, detectCapo(resolved), hasShapeChords(resolved) ? SHAPES_HINT : "");
+		if (showDiagrams && !nashville) {
 			appendDiagramStrip(body, displaySource);
 		}
 	};

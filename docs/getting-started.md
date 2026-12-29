@@ -80,6 +80,8 @@ Open the **Tools** panel from the `...` button above the chart. This is where th
 | `Auto` `-` `30` `+` | Autoscroll speed in pixels per second |
 | `Performance` | Go fullscreen |
 
+**Export PDF**, at the top of Preview, exports the chart as shown. On a computer it opens the print window, where you can print or choose Save as PDF. On a phone or tablet it opens a print note named `<song> - Print`: open that note's menu and choose Export to PDF.
+
 Tap any chord symbol in the rendered chart to open the **fingering dock**, which shows every voicing for that chord with an **Insert** button for each.
 
 ---
@@ -160,7 +162,7 @@ The screen stays awake while you are performing. Keyboard-style page-turn pedals
 
 **Reference tools**, in the toolbox under Reference: a capo table, an easy-shapes finder for playable voicings in awkward keys, a transpose map, and a reference audio link for the recording you are learning from.
 
-**Export**, under Display and output: export a single chart or a whole set, for printing or sharing with people who do not use Obsidian.
+**Export**, under Display and output: export a single chart or a whole set, for printing or sharing with people who do not use Obsidian. For one song, open Preview and choose **Export PDF**. For a set, run **Setlist: create print note**, then use Export to PDF in that note's menu: each song starts on a new page. Obsidian's own Export to PDF on a song file gives its plain ChordPro text; **Preview chart for PDF export**, in the same menu, takes you to the chart. Run it again after changing the set to refresh the note. If you edited the print note, your copy is kept and the new one is named `- Print 2`.
 
 ---
 

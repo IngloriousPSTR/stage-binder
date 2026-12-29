@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { diatonicChords, KEY_OPTIONS } from "../src/core/theory";
-import { findChord, isChordSymbol, positionToDiagram } from "../src/core/chords";
+import { chordVariations, findChord, isChordSymbol, positionToDiagram } from "../src/core/chords";
 import { formatLyrics } from "../src/core/formatter";
 import { preprocess, renderChart, transposeSource, detectKey, SECTION_DIRECTIVE_RE } from "../src/core/chordpro";
 import { transposeChord } from "../src/core/music";
@@ -220,7 +220,7 @@ test("renderChart transposes the displayed chords", () => {
 
 // --- frontmatter metadata (roadmap 2026-07-09) ------------------------------
 
-import { splitFrontmatter, applyFrontmatter, metaToDirectives, extractChordproBlocks } from "../src/core/frontmatter";
+import { splitFrontmatter, applyFrontmatter, chordproBlocks, metaToDirectives, extractChordproBlocks } from "../src/core/frontmatter";
 import { detectCapo, usedChords, semitonesBetween, transposeKeyName } from "../src/core/chordpro";
 import { chordToNashville, toNashvilleSource } from "../src/core/nashville";
 
@@ -587,7 +587,20 @@ test("expandForm output is unaffected by quoted cues", () => {
 });
 
 import { detectAutoscroll } from "../src/core/chordpro";
-import { prepareSongText, shareFileName } from "../src/core/share";
+import {
+	buildPrintNote,
+	buildSetlistPrintNote,
+	buildSongPrintNote,
+	hasShapeChords,
+	isPrintNote,
+	isPrintNoteText,
+	isUnchangedPrintNote,
+	markShapeChords,
+	prepareSongText,
+	printNoteSetlist,
+	printNoteSourceName,
+	shareFileName
+} from "../src/core/share";
 import { parseRunsheet, formatClock, formatDuration } from "../src/core/runsheet";
 
 // --- v0.4.0: autoscroll directive ---------------------------------------------
@@ -848,4 +861,201 @@ test("isLikelySong distinguishes songs from linked setlists and notes", () => {
 	assert.equal(isLikelySong("{ccli: 22025}\nno chords", "md"), true);
 	assert.equal(isLikelySong("# Setlist\n\n- [[Song A]]\n- [[Song B]]", "md"), false);
 	assert.equal(isLikelySong("Contact: the drummer, 555-1234", "md"), false);
+});
+
+// --- v1.0.3: power chords (issue #6) ---------------------------------------------
+
+const OPEN_STRINGS = [4, 9, 2, 7, 11, 4]; // E A D G B E as pitch classes
+const ROOT_CHROMA: Record<string, number> = {
+	C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11
+};
+
+test("D5 and E5 draw the standard open power chords", () => {
+	const d5 = findChord("D5");
+	const e5 = findChord("E5");
+	assert.deepEqual(d5?.positions[0].frets, [-1, -1, 0, 2, 3, -1]);
+	assert.deepEqual(e5?.positions[0].frets, [0, 2, 2, -1, -1, -1]);
+	assert.equal(d5?.positions[0].baseFret, 1);
+	assert.equal(e5?.positions[0].baseFret, 1);
+});
+
+test("every root's power chord is only root and fifth, root in the bass", () => {
+	for (const [root, chroma] of Object.entries(ROOT_CHROMA)) {
+		const chord = findChord(`${root}5`);
+		assert.ok(chord, `${root}5 resolves`);
+		assert.ok(chord.positions.length > 0, `${root}5 has a shape`);
+		for (const position of chord.positions) {
+			assert.equal(position.frets.length, 6);
+			assert.equal(position.fingers.length, 6);
+			const sounding = position.frets.flatMap((fret, string) => {
+				if (fret < 0) return [];
+				const actual = fret === 0 ? 0 : fret + position.baseFret - 1;
+				return [(OPEN_STRINGS[string] + actual) % 12];
+			});
+			assert.equal(sounding[0], chroma, `${root}5 bass note`);
+			assert.deepEqual(new Set(sounding), new Set([chroma, (chroma + 7) % 12]), `${root}5 notes`);
+			// Drawable: every dot sits inside the frets the diagram shows.
+			assert.ok(Math.max(...position.frets) <= 4, `${root}5 fits the diagram`);
+			assert.ok(positionToDiagram(`${root}5`, position).fingers.length > 0);
+		}
+	}
+});
+
+test("power chords appear among a root's variations and accept a slash bass", () => {
+	assert.ok(chordVariations("D").includes("D5"));
+	assert.deepEqual(chordVariations("Bb").filter((name) => !findChord(name)), []);
+	assert.deepEqual(findChord("D5/A"), findChord("D5"));
+	// Neighbouring symbols still resolve to their own database entries.
+	assert.equal(findChord("D")?.suffix, "major");
+	assert.equal(findChord("D7")?.suffix, "7");
+	assert.equal(findChord("D7b5")?.suffix, "7b5");
+	assert.equal(findChord("D55"), null);
+});
+
+// --- v1.0.3: print notes (issue #8) ----------------------------------------------
+
+test("print note starts every song after the first on a new page", () => {
+	const note = buildPrintNote("Sets/Sunday.md", "Sunday", "Intro.", [
+		{ song: "{title: One}\n[C]La\n\n" },
+		{ problem: "Could not read Two." },
+		{ song: "{title: Three}\n[D5]La" }
+	]);
+	assert.equal(
+		note.replace(/v1-[0-9a-f]{8}/, "STAMP"),
+		[
+			"---", "cssclasses:", "  - sb-print-note", "stage-binder-print: STAMP", "---", "",
+			"# Sunday", "", '<div class="sb-print-help">Intro.</div>', "",
+			"---", "", "```chordpro", "{title: One}", "[C]La", "```", "",
+			"> Could not read Two.", "",
+			"---", "", '<div class="sb-page-break"></div>', "", "```chordpro", "{title: Three}", "[D5]La", "```", ""
+		].join("\n")
+	);
+});
+
+test("a single-song print note has no page break", () => {
+	assert.ok(!buildPrintNote("One.md", "One", "Intro.", [{ song: "[C]La" }]).includes("sb-page-break"));
+});
+
+test("only the print note class marks a print note", () => {
+	assert.ok(isPrintNote({ cssclasses: ["wide", "sb-print-note"] }));
+	assert.ok(isPrintNote({ cssclasses: "wide sb-print-note" }));
+	assert.ok(!isPrintNote({ cssclasses: ["sb-print-notes"] }));
+	assert.ok(!isPrintNote({ title: "sb-print-note" }));
+	assert.ok(!isPrintNote({ cssclasses: null }));
+	assert.ok(!isPrintNote(null));
+	assert.ok(!isPrintNote(undefined));
+});
+
+test("only an unedited print note of the same source counts as replaceable", () => {
+	const source = "Sets/Sunday.md";
+	const note = buildPrintNote(source, "Sunday", "Intro.", [{ song: "{title: One}\n[C]La é 🎸" }]);
+	assert.ok(isUnchangedPrintNote(note, source));
+	// Line endings and the last newline can change in sync without an edit.
+	assert.ok(isUnchangedPrintNote(note.replace(/\n/g, "\r\n"), source));
+	assert.ok(isUnchangedPrintNote(note.trimEnd(), source));
+
+	const kept: Record<string, string> = {
+		"text added at the end": note + "\nAsk Sam about the bridge.\n",
+		"a lyric fixed inside the song": note.replace("La", "Lah"),
+		"a property added": note.replace("---\n", "---\ntags: gig\n"),
+		"the properties removed": note.slice(note.indexOf("\n# Sunday")),
+		"text above the properties": "Hi\n" + note,
+		"a quoted copy inside a user note": "# Mine\n\n" + note,
+		"a wrong stamp": note.replace(/v1-[0-9a-f]{8}/, "v1-00000000"),
+		"no stamp": note.replace(/stage-binder-print: .*\n/, ""),
+		"only the class": "---\ncssclasses:\n  - sb-print-note\n---\n\nMy own text",
+		"an empty file": "",
+		"a 1.0.2 print note": '# Sunday\n\nGenerated from [[Sunday]] by Stage Binder. Rerun "Setlist: create print note"'
+	};
+	for (const [what, text] of Object.entries(kept)) assert.ok(!isUnchangedPrintNote(text, source), what);
+	assert.ok(!isUnchangedPrintNote(note, "Old sets/Sunday.md"), "another source");
+});
+
+test("the capo shapes mark never shows on the chart", () => {
+	const text = "{title: One}\n{key: C}\n{capo: 2}\n[C]La";
+	const marked = markShapeChords(text);
+	assert.ok(hasShapeChords(marked));
+	assert.ok(!hasShapeChords(text));
+	assert.equal(renderChart(marked, 0).html, renderChart(text, 0).html);
+	assert.equal(detectKey(marked)?.tonic, "C");
+});
+
+/** A print note as the first 1.0.3 previews nested them: the whole note inside a chordpro block. */
+function nestPrintNote(note: string, title: string): string {
+	return `---\ncssclasses:\n  - sb-print-note\nstage-binder-print: v1-00000000\n---\n\n# ${title}\n\n` +
+		`<span class="sb-print-help">Generated by Stage Binder from the chart Preview.</span>\n\n---\n\n\`\`\`chordpro\n${note.trimEnd()}\n\`\`\`\n`;
+}
+
+test("a song in a fenced block reads the same everywhere, without the note around it", () => {
+	const note = "---\ntitle: One\nkey: G\n---\nMy own notes.\n\n```chordpro\n[G]La\n```\nAfter.\n";
+	assert.equal(applyFrontmatter(note), "{title: One}\n{key: G}\n\n[G]La");
+	assert.equal(applyFrontmatter("Notes\n\n~~~ChordPro\n[G]La\n~~~"), "[G]La");
+	assert.equal(prepareSongText(note, "A"), "{title: One}\n{key: A}\n\n[A]La\n");
+	// No block: the whole text is the song, exactly as before.
+	assert.equal(applyFrontmatter("{key: G}\n[G]La\n"), "{key: G}\n[G]La\n");
+	assert.equal(applyFrontmatter("```js\nx\n```\n"), "```js\nx\n```\n");
+});
+
+test("chordpro blocks: several, unclosed, indented, and shown as an example", () => {
+	assert.deepEqual(chordproBlocks("```chordpro\nA\n```\ntext\n```chordpro\r\nB\r\n```"), { blocks: ["A", "B"], nested: false });
+	assert.deepEqual(chordproBlocks("```chordpro\nA\n\nB"), { blocks: ["A\n\nB"], nested: false });
+	assert.deepEqual(chordproBlocks("- item\n  ```chordpro\n  A\n  ```"), { blocks: ["  A"], nested: false });
+	assert.deepEqual(chordproBlocks("````markdown\n```chordpro\nA\n```\n````"), { blocks: [], nested: false });
+	assert.deepEqual(chordproBlocks("````chordpro\nA\n```\nB\n````"), { blocks: ["A\n```\nB"], nested: false });
+	assert.equal(extractChordproBlocks("no blocks"), null);
+});
+
+test("a print note inside a print note gives back the songs, at any depth", () => {
+	const set = buildSetlistPrintNote("Sets/Sunday.md", "Sunday", [{ song: "{title: One}\n[C]La" }, { song: "{title: Two}\n[D]Lo" }]);
+	const songs = ["{title: One}\n[C]La", "{title: Two}\n[D]Lo"];
+	assert.deepEqual(chordproBlocks(set), { blocks: songs, nested: false });
+	const twice = nestPrintNote(set, "Sunday - Print");
+	assert.deepEqual(chordproBlocks(twice), { blocks: songs, nested: true });
+	assert.deepEqual(chordproBlocks(nestPrintNote(twice, "Sunday - Print - Print")), { blocks: songs, nested: true });
+	// The Preview and the setlist print command see only the songs.
+	assert.equal(applyFrontmatter(twice), songs.join("\n\n"));
+	assert.doesNotMatch(prepareSongText(twice), /```|---|cssclasses|Generated/);
+});
+
+test("a song print note shows one title", () => {
+	const titled = buildSongPrintNote("One.chordpro", "One", "{title: Amazing One}\n[C]La");
+	assert.doesNotMatch(titled, /^# /m);
+	assert.doesNotMatch(buildSongPrintNote("One.chordpro", "One", "{t:One}\n[C]La"), /^# /m);
+	// Without a title of its own the song still gets a name on paper.
+	assert.match(buildSongPrintNote("One.chordpro", "One", "[C]La"), /\n# One\n/);
+	assert.match(buildSongPrintNote("One.chordpro", "One", "{title: }\n[C]La"), /\n# One\n/);
+	assert.ok(isUnchangedPrintNote(titled, "One.chordpro"));
+});
+
+test("a song with code fences in it stays inside its block", () => {
+	const song = "{title: One}\n[C]La\n```\n````\n[C]Lo";
+	const note = buildSongPrintNote("One.md", "One", song);
+	assert.match(note, /\n`````chordpro\n/);
+	assert.deepEqual(chordproBlocks(note), { blocks: [song], nested: false });
+});
+
+test("print notes are recognized from their text, edited or not", () => {
+	const song = buildSongPrintNote("One.md", "One", "{title: One}\n[C]La");
+	const set = buildSetlistPrintNote("Sets/Sunday.md", "Sunday", [{ song: "[C]La" }]);
+	const old = '# Sunday\n\nGenerated from [[Sunday]] by Stage Binder. Rerun "Setlist: create print note" after changing the set.\n\n---\n';
+	for (const note of [song, set, old, song + "\nMy own line", nestPrintNote(set, "x"), song.slice(song.indexOf("\n<div"))]) {
+		assert.ok(isPrintNoteText(note), note);
+	}
+	assert.deepEqual([song, set, old].map(printNoteSetlist), [null, "Sunday", "Sunday"]);
+	// The wording of the first 1.0.3 previews, with their properties gone.
+	const early = (intro: string) => `# Sunday\n\n<div class="sb-print-help">${intro} Use Export to PDF.</div>\n\n---\n`;
+	assert.ok(isPrintNoteText(early("Generated by Stage Binder from the chart Preview.")));
+	assert.equal(printNoteSetlist(early("Generated from [[Sunday]] by Stage Binder.")), "Sunday");
+	const own = [
+		"", "{title: One}\n[C]La", "---\ntitle: One\n---\n[C]La",
+		"---\ncssclasses:\n  - sb-print-note\n---\nMine",
+		"# Tips\n\nThe note says: Generated from [[Sunday]] by Stage Binder.",
+		"# Tips\n\nMy text\n\nGenerated from [[Sunday]] by Stage Binder."
+	];
+	for (const note of own) assert.ok(!isPrintNoteText(note), note);
+	assert.deepEqual(
+		["Sunday", "Sunday - Print", "Sunday - Print 2", "Sunday - Print - Print", "Sunday - Print 2 - Print 3", "Fine Print", " - Print"]
+			.map(printNoteSourceName),
+		["Sunday", "Sunday", "Sunday", "Sunday", "Sunday", "Fine Print", " - Print"]
+	);
 });
