@@ -119,30 +119,62 @@ export function metaToDirectives(meta: Record<string, unknown>, body: string): s
 
 /**
  * Resolve a raw .md/.chordpro source into ChordPro-ready text: strip the
- * frontmatter block and prepend its song properties as directives.
- * Sources without frontmatter pass through untouched.
+ * frontmatter block and prepend its song properties as directives. A note that
+ * keeps its song in ```chordpro blocks contributes only those blocks.
+ * Sources without either pass through untouched.
  */
 export function applyFrontmatter(source: string): string {
-	const { meta, body, hadFrontmatter } = splitFrontmatter(source);
-	if (!hadFrontmatter) return source;
+	const { meta, body: note, hadFrontmatter } = splitFrontmatter(source);
+	const body = extractChordproBlocks(note) ?? note;
+	if (!hadFrontmatter) return body;
 	const directives = metaToDirectives(meta, body);
 	if (directives.length === 0) return body;
 	const trimmedBody = body.replace(/^\s*\n/, "");
 	return directives.join("\n") + "\n\n" + trimmedBody;
 }
 
-const CHORDPRO_FENCE_RE = /^[ \t]*(```+|~~~+)[ \t]*chordpro[ \t]*$([\s\S]*?)^[ \t]*\1[ \t]*$/gim;
+/**
+ * Every ```chordpro block in a markdown note, in order. A chordpro fence that
+ * opens inside an open one starts the block again: no song contains that line,
+ * but a print note made from a print note does, and there the innermost block is
+ * the song. `nested` reports that case. An unclosed block runs to the end, as in
+ * Obsidian.
+ */
+export function chordproBlocks(markdown: string): { blocks: string[]; nested: boolean } {
+	const blocks: string[] = [];
+	let nested = false;
+	// The fence that closes the open block; other languages' blocks are skipped.
+	let fence = "";
+	let song: string[] | null = null;
+	const close = () => {
+		if (song) blocks.push(song.join("\n").replace(/^(?:[ \t]*\n)+/, "").replace(/\s+$/, ""));
+		song = null;
+		fence = "";
+	};
+	for (const line of markdown.split(/\r?\n/)) {
+		const mark = /^[ \t]*(`{3,}|~{3,})[ \t]*([^`]*?)[ \t]*$/.exec(line);
+		const inSong: boolean = song !== null;
+		if (mark && mark[2].toLowerCase() === "chordpro" && (inSong || !fence)) {
+			nested ||= inSong;
+			song = [];
+			fence = mark[1];
+		} else if (mark && !mark[2] && fence && mark[1].startsWith(fence)) {
+			close();
+		} else if (mark && mark[2] && !fence) {
+			fence = mark[1];
+		} else if (song) {
+			song.push(line);
+		}
+	}
+	close();
+	return { blocks, nested };
+}
 
 /**
  * The contents of all ```chordpro fenced blocks in a markdown note, joined,
  * or null when the note has none (then the whole body is the song).
  */
 export function extractChordproBlocks(markdown: string): string | null {
-	const blocks: string[] = [];
-	let m: RegExpExecArray | null;
-	CHORDPRO_FENCE_RE.lastIndex = 0;
-	while ((m = CHORDPRO_FENCE_RE.exec(markdown)) !== null) {
-		blocks.push(m[2].replace(/^\r?\n/, "").replace(/\s+$/, ""));
-	}
+	const { blocks } = chordproBlocks(markdown);
 	return blocks.length > 0 ? blocks.join("\n\n") : null;
 }

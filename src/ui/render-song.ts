@@ -137,6 +137,9 @@ function placeAfterTitle(chartEl: HTMLElement, el: HTMLElement): void {
 	else chartEl.prepend(el);
 }
 
+/** After the key when the chords are capo shapes, not sounding chords. */
+export const SHAPES_HINT = " (shape chords)";
+
 export function appendMetaLine(chartEl: HTMLElement, chart: Chart, capo: number, keySuffix = ""): void {
 	const parts = [
 		chart.meta.artist,
@@ -343,7 +346,7 @@ export async function renderSongInto(
 	if (opts.zoom && opts.zoom !== 100) el.style.fontSize = opts.zoom / 100 + "em";
 	if (opts.onChordClick) attachChordClicks(el, opts.onChordClick);
 
-	appendMetaLine(el, chart, capo, opts.shapes && capo > 0 ? " (shape chords)" : "");
+	appendMetaLine(el, chart, capo, opts.shapes && capo > 0 ? SHAPES_HINT : "");
 	const audio = detectAudio(resolved);
 	if (audio && opts.showAudio !== false) appendAudioLine(el, app, file.path, audio);
 	if (form && opts.useForm !== false && opts.showFormStrip !== false) appendFormStrip(el, form);

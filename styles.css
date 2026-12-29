@@ -412,6 +412,47 @@
 	grid-template-columns: 44px minmax(0, 1fr) 44px 44px 44px;
 }
 
+.sb-stage-topbar.has-action {
+	grid-template-columns: 44px minmax(0, 1fr) auto 44px 44px;
+}
+
+/* Preview's one labelled action. It stays in the bar at every width. */
+button.sb-stage-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: auto;
+	min-height: 40px;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: var(--button-radius, var(--radius-s));
+	background: var(--interactive-accent);
+	box-shadow: none;
+	color: var(--text-on-accent);
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	white-space: nowrap;
+	transition: background-color 140ms ease, transform 80ms ease;
+}
+
+button.sb-stage-action:hover {
+	background: var(--interactive-accent-hover);
+}
+
+button.sb-stage-action:active {
+	transform: translateY(1px);
+}
+
+.sb-stage-action-icon {
+	display: inline-flex;
+}
+
+.sb-stage-action-icon > svg {
+	width: 18px;
+	height: 18px;
+}
+
 .sb-stage-heading {
 	min-width: 0;
 }
@@ -685,8 +726,24 @@ button.sb-stage-drawer-row:disabled {
 		font-size: var(--font-ui-small);
 	}
 
-	.sb-stage-position {
+	.sb-stage-position,
+	.sb-stage-action-icon {
 		display: none;
+	}
+
+	button.sb-stage-action {
+		padding-inline: 10px;
+	}
+
+	/* The button takes room from the title, so the title may use two lines. */
+	.has-action .sb-stage-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		line-height: 1.25;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.sb-stage-tools {
@@ -700,6 +757,13 @@ button.sb-stage-drawer-row:disabled {
 
 	.sb-stage-choice {
 		padding-inline: 8px;
+	}
+}
+
+/* Too narrow for a readable title. The note's own header and the chart show it. */
+@container (max-width: 340px) {
+	.has-action .sb-stage-title {
+		visibility: hidden;
 	}
 }
 
@@ -1402,7 +1466,130 @@ button.sb-stage-drawer-row:disabled {
 
 /* --- Print (Obsidian's Export to PDF uses print styles) --- */
 
+/* The copy of a chart that Preview's Export PDF button hands to the printer. */
+@media screen {
+	.sb-print-sheet {
+		display: none;
+	}
+
+	/* The next step, first thing in a print note. Print rules below hide it. */
+	.sb-print-help {
+		display: block;
+		padding: 12px 14px;
+		border-left: 3px solid var(--interactive-accent);
+		border-radius: var(--radius-s);
+		background: var(--background-secondary);
+	}
+
+	.sb-print-help small {
+		display: block;
+		margin-top: 4px;
+		color: var(--text-muted);
+	}
+
+	/* A print note's properties are the plugin's own. They stay in the file and
+	   in editing view, out of the way of the next step here. */
+	.markdown-preview-view.sb-print-note .metadata-container {
+		display: none;
+	}
+}
+
 @media print {
+	/* Print a single chart: only the copy, black on white in any theme. */
+	body.sb-printing {
+		background: white;
+	}
+
+	body.sb-printing > :not(.sb-print-sheet) {
+		display: none;
+	}
+
+	.sb-print-sheet {
+		background: white;
+		color: black;
+	}
+
+	/* Print notes: every song after the first starts on a new page. The page
+	   break takes over from the rule that separates songs on screen. */
+	.sb-page-break {
+		break-after: page;
+		page-break-after: always;
+	}
+
+	/* The how-to line is for the screen, not for paper. */
+	.sb-print-note hr,
+	.sb-print-help {
+		display: none;
+	}
+
+	/* A print note made from a print note (1.0.3 previews) ends in a stray empty
+	   code block. Paper has no use for its gray box or its copy button. The longer
+	   selector outranks the one that shows the button on phones. */
+	.markdown-rendered.sb-print-note button.copy-code-button,
+	.markdown-preview-view.markdown-rendered.sb-print-note pre:not(:hover) > button.copy-code-button {
+		display: none;
+	}
+
+	.markdown-rendered.sb-print-note pre {
+		margin: 0;
+		padding: 0;
+		min-height: 0;
+		border: none;
+		background: none;
+	}
+
+	/* Less air between blocks than on screen, so that a short song fits one
+	   page. Text keeps its size, and the page keeps the margins of the export. */
+	.markdown-preview-view.markdown-rendered.sb-print-note {
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.sb-print-note .sb-codeblock {
+		padding: 0;
+	}
+
+	/* The set's name: a small line above the first song's own title. */
+	.markdown-rendered.sb-print-note h1:not(.title) {
+		margin: 0;
+		font-size: 1.1em;
+	}
+
+	.sb-print-note .sb-chart-meta,
+	.sb-print-sheet .sb-chart-meta {
+		margin-bottom: 8px;
+	}
+
+	.sb-print-note .sb-chart-diagrams,
+	.sb-print-sheet .sb-chart-diagrams {
+		margin: 0 0 10px;
+	}
+
+	.sb-print-note .sb-chart .paragraph,
+	.sb-print-sheet .sb-chart .paragraph {
+		margin-bottom: 0.8em;
+	}
+
+	/* Never leave a heading alone at the bottom of a page. */
+	.sb-chart h1.title,
+	.sb-chart h3.label,
+	.sb-chart .comment,
+	.sb-chart-meta,
+	.sb-form-strip {
+		break-after: avoid;
+		page-break-after: avoid;
+	}
+
+	.sb-chart .row {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+
+	.sb-chart .sb-form-chip {
+		background: white;
+		color: black;
+	}
+
 	.sb-chart-controls {
 		display: none;
 	}
@@ -1444,6 +1631,12 @@ button.sb-stage-drawer-row:disabled {
 	.sb-chart-diagrams .sb-diagram,
 	.sb-chart-diagrams .sb-strip-name {
 		color: black;
+	}
+
+	/* White finger numbers on black dots, even when the app theme is dark. */
+	.sb-chart-diagrams .finger-text,
+	.sb-chart-diagrams .barre-text {
+		fill: white;
 	}
 }
 
@@ -2045,6 +2238,10 @@ body.mod-macos .sb-performance .sb-stage-drawer-left .sb-stage-drawer-head {
 /* --- v0.3.0: touch (iPad) --- */
 
 @media (pointer: coarse) {
+	button.sb-stage-action {
+		min-height: 44px;
+	}
+
 	.sb-stage-icon-btn,
 	.sb-stage-choice {
 		min-width: 44px;
@@ -2085,6 +2282,7 @@ body.mod-macos .sb-performance .sb-stage-drawer-left .sb-stage-drawer-head {
 	.sb-toolbox-disclosure > summary::after,
 	.sb-action-btn,
 	.sb-stage-icon-btn,
+	button.sb-stage-action,
 	.sb-stage-choice,
 	.sb-stage-scrim,
 	.sb-stage-drawer {

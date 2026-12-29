@@ -1,5 +1,5 @@
 // Bundle UI tests with the real plugin modules, replacing only Obsidian's
-// runtime API. happy-dom supplies the browser DOM that Obsidian normally owns.
+// runtime API and svguitar's drawing. happy-dom supplies the browser DOM that Obsidian normally owns.
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -16,7 +16,10 @@ await build({
 	target: "node20",
 	outfile,
 	external: ["node:*", "happy-dom"],
-	alias: { obsidian: resolve("test/ui/obsidian-mock.ts") },
+	alias: {
+		obsidian: resolve("test/ui/obsidian-mock.ts"),
+		svguitar: resolve("test/ui/svguitar-mock.ts")
+	},
 	logLevel: "warning"
 });
 

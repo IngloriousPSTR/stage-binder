@@ -69,7 +69,8 @@ Declare a song's structure with the `{form}` directive: `V1 C V2 C B C`. The per
 ### Export and reporting
 
 - Export transposed ChordPro files for sharing or printing.
-- Generate printable set notes.
+- Export a single chart as a PDF, or print it, with **Export PDF** in Preview. Chord shapes are included.
+- Generate printable set notes with each song on its own page.
 - Prepare CCLI usage reports from your setlist history.
 
 ## See it in action

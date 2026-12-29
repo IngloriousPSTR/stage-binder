@@ -16,6 +16,8 @@ export interface StageChromeOptions {
 	onChooseService: (file: TFile) => void;
 	onSelectEntry: (entry: ServiceEntry, index: number) => void;
 	onExit?: () => void;
+	/** The surface's one main action, as a labelled button beside the tools. */
+	action?: { icon: string; text: string; label: string; run: () => void };
 }
 
 /** Shared Obsidian-native top bar, tools popover, and service drawers. */
@@ -43,6 +45,15 @@ export class StageChrome {
 		const heading = this.topbar.createDiv({ cls: "sb-stage-heading" });
 		this.titleEl = heading.createDiv({ cls: "sb-stage-title", text: options.title });
 		this.positionEl = heading.createDiv({ cls: "sb-stage-position", text: options.position ?? "" });
+		if (options.action) {
+			const { icon, text, label, run } = options.action;
+			const action = this.topbar.createEl("button", { cls: "sb-stage-action" });
+			setIcon(action.createSpan({ cls: "sb-stage-action-icon" }), icon);
+			action.createSpan({ text });
+			action.setAttribute("aria-label", label);
+			action.addEventListener("click", run);
+			this.topbar.addClass("has-action");
+		}
 		this.toolsBtn = this.iconButton(this.topbar, "more-horizontal", "Open tools");
 		this.toolsBtn.setAttribute("aria-controls", `sb-tools-${id}`);
 		this.toolsBtn.setAttribute("aria-expanded", "false");
